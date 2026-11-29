@@ -405,6 +405,7 @@ export async function hapusSesi(id: string): Promise<void> {
 
 const KARAKTER_KODE_PRESENSI = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const DURASI_BUKA_ULANG_MS = 15 * 60 * 1000; // 15 menit masa aktif tambahan saat dibuka ulang
+const DURASI_KODE_PRESENSI_MS = 15 * 60 * 1000; // masa berlaku satu kode presensi sebelum dirotasi
 
 /** Menghasilkan kode presensi acak 6 karakter yang mudah dibaca di papan tulis/proyektor. */
 export function buatKodePresensiAcak(panjang = 6): string {
@@ -481,6 +482,7 @@ export async function bukaSesi(
     await updateDoc(sesiRef, {
       status: "DIBUKA",
       kodePresensi: kodeBaru,
+      kodeDibuatPada: new Date(),
       batasOtomatisTutup,
     });
   } catch {
@@ -506,8 +508,42 @@ export async function acakUlangKodePresensi(id: string): Promise<string> {
     throw new Error("Kode presensi hanya dapat diacak saat sesi sedang dibuka.");
   }
   const kodeBaru = buatKodePresensiAcak(6);
-  await updateDoc(sesiRef, { kodePresensi: kodeBaru });
+  await updateDoc(sesiRef, { kodePresensi: kodeBaru, kodeDibuatPada: new Date() });
   return kodeBaru;
+}
+
+/**
+ * Merotasi kode presensi apabila sudah lewat masa berlakunya (15 menit).
+ * Dipanggil saat asisten membuka layar sesi. Mengembalikan `true` bila kode
+ * baru dibuat, `false` bila kode masih berlaku atau sesi tidak sedang dibuka.
+ */
+export async function rotasiKodePresensiJikaKedaluwarsa(
+  id: string,
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  const sesiRef = doc(db, "sessions", id);
+  const sesiSnap = await getDoc(sesiRef);
+  if (!sesiSnap.exists()) return false;
+  const sesiData = { ...sesiSnap.data(), id: sesiSnap.id } as Sesi;
+  if (sesiData.status !== "DIBUKA") return false;
+  if (!sesiData.kodePresensi) return false;
+  if (sesiData.asistenUid && sesiData.asistenUid !== uid) return false;
+
+  const dibuat = keDate(sesiData.kodeDibuatPada)?.getTime() ?? null;
+  if (dibuat != null && Date.now() - dibuat < DURASI_KODE_PRESENSI_MS) {
+    return false;
+  }
+
+  const kodeBaru = buatKodePresensiAcak(6);
+  try {
+    await updateDoc(sesiRef, {
+      kodePresensi: kodeBaru,
+      kodeDibuatPada: new Date(),
+    });
+  } catch {
+    await updateDoc(sesiRef, { kodePresensi: kodeBaru });
+  }
+  return true;
 }
 
 export async function tutupSesi(id: string): Promise<void> {

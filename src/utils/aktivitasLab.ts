@@ -156,6 +156,21 @@ export function latLngKePikselDunia(
   return { x, y };
 }
 
+/** Kebalikan dari `latLngKePikselDunia`: piksel dunia (Web Mercator) -> latitude/longitude. */
+export function pikselDuniaKeLatLng(
+  x: number,
+  y: number,
+  zoom: number,
+): { latitude: number; longitude: number } {
+  const n = Math.pow(2, zoom);
+  const lng = (x / (n * UKURAN_TILE_PX)) * 360 - 180;
+  const latRad = Math.atan(
+    Math.sinh(Math.PI * (1 - (2 * y) / (n * UKURAN_TILE_PX))),
+  );
+  const latitude = (latRad * 180) / Math.PI;
+  return { latitude, longitude: lng };
+}
+
 /**
  * Menghitung daftar tile peta jalanan OpenStreetMap (grid 3x3) agar berpusat
  * persis pada koordinat `pusat` di dalam kanvas berukuran `lebarKanvas x tinggiKanvas`.

@@ -8,7 +8,6 @@ const ITEM: ItemTab[] = [
   { name: "index", label: "Beranda", ikon: "beranda" },
   { name: "peta", label: "Peta", ikon: "peta" },
   { name: "riwayat", label: "Riwayat", ikon: "riwayat" },
-  { name: "izin", label: "Izin", ikon: "izin" },
   { name: "profil", label: "Profil", ikon: "profil" },
 ];
 
@@ -21,7 +20,7 @@ export default function PraktikanLayout() {
         <BilahTab
           {...props}
           item={ITEM}
-          alias={{ "[sesiId]": "index", presensi: "index" }}
+          alias={{ "[sesiId]": "index", presensi: "index", izin: "index" }}
         />
       )}
     >

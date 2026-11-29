@@ -119,17 +119,6 @@ export default function JadwalAsistenScreen() {
                   </Text>
                 </TouchableOpacity>
               </Link>
-              <Link href="/asisten/peta" asChild>
-                <TouchableOpacity
-                  accessibilityRole="link"
-                  activeOpacity={0.85}
-                  style={styles.tombolLab}
-                >
-                  <Text numberOfLines={1} style={styles.tombolLabTeks}>
-                    Peta lab
-                  </Text>
-                </TouchableOpacity>
-              </Link>
             </View>
 
             <View style={styles.seksi}>

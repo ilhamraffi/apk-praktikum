@@ -30,6 +30,7 @@ export function LayarProfil() {
   if (!user) return null;
 
   const peran = (role ?? user.role) === "ASISTEN" ? "Asisten" : "Praktikan";
+  const aktifRole = role ?? user.role;
   const inisial = user.nama?.trim().charAt(0).toUpperCase() || "?";
 
   const konfirmasiKeluar = () => {
@@ -77,15 +78,17 @@ export function LayarProfil() {
           />
         ) : null}
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Buka peta laboratorium"
-          activeOpacity={0.85}
-          onPress={() => router.push("/peta")}
-          style={styles.tombolPeta}
-        >
-          <Text style={styles.tombolPetaTeks}>Buka peta laboratorium</Text>
-        </TouchableOpacity>
+        {aktifRole === "PRAKTIKAN" ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Buka peta laboratorium"
+            activeOpacity={0.85}
+            onPress={() => router.push("/peta")}
+            style={styles.tombolPeta}
+          >
+            <Text style={styles.tombolPetaTeks}>Buka peta laboratorium</Text>
+          </TouchableOpacity>
+        ) : null}
 
         <TouchableOpacity
           accessibilityRole="button"
