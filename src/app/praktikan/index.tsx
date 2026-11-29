@@ -2,6 +2,7 @@
 // SRS-02 praktikan: jadwal hanya dari kelas yang diikuti pengguna.
 // Beranda praktikan: sapaan, ringkasan sesi, dan jadwal. Riwayat, izin, dan profil ada di navbar.
 import { Link } from "expo-router";
+import { useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KartuJadwalPraktikan } from "../../components/praktikan/KartuJadwal";
@@ -12,7 +13,18 @@ import { Empty, ErrorBanner, Loading } from "../../components/shared/StatusLayar
 import { useAuth } from "../../context/AuthContext";
 import { useJadwalPraktikan } from "../../hooks/useJadwalPraktikan";
 import { radius, warna } from "../../theme";
-import { ringkasSesi } from "../../utils/ringkasanSesi";
+import {
+  filterSesiBerdasarkanWaktu,
+  ringkasSesi,
+  type FilterWaktu,
+} from "../../utils/ringkasanSesi";
+
+const FILTER_OPSI: { key: FilterWaktu; label: string }[] = [
+  { key: "semua", label: "Semua" },
+  { key: "hari", label: "Hari ini" },
+  { key: "minggu", label: "Minggu ini" },
+  { key: "bulan", label: "Bulan ini" },
+];
 
 export default function JadwalPraktikanScreen() {
   const {
@@ -25,6 +37,19 @@ export default function JadwalPraktikanScreen() {
   } = useAuth();
   const uid = !loadingAuth && role === "PRAKTIKAN" ? user?.uid : undefined;
   const { sesi, kelas, mapKelas, loading, error, dariCache, cobaLagi } = useJadwalPraktikan(uid);
+
+  const sekarang = useMemo(() => new Date(), []);
+  const [filterWaktu, setFilterWaktu] = useState<FilterWaktu>("semua");
+  // Sesi yang sedang dibuka selalu ditaruh paling atas, sisanya mengikuti urutan waktu.
+  const sesiTampil = useMemo(() => {
+    const dibuka = sesi.filter((s) => s.status === "DIBUKA");
+    const lainnya = sesi.filter((s) => s.status !== "DIBUKA");
+    return filterSesiBerdasarkanWaktu(
+      [...dibuka, ...lainnya],
+      filterWaktu,
+      sekarang,
+    );
+  }, [sesi, filterWaktu, sekarang]);
 
   if (loadingAuth) {
     return (
@@ -60,12 +85,12 @@ export default function JadwalPraktikanScreen() {
     const k = mapKelas.get(classId);
     return k ? `${k.nama} (${k.kode})` : undefined;
   };
-  const ringkas = ringkasSesi(sesi, new Date());
+  const ringkas = ringkasSesi(sesi, sekarang);
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <FlatList
-        data={loading || error ? [] : sesi}
+        data={loading || error ? [] : sesiTampil}
         keyExtractor={(item) => item.id ?? ""}
         renderItem={({ item }) => (
           <KartuJadwalPraktikan sesi={item} kelasLabel={labelKelas(item.classId)} />
@@ -103,6 +128,22 @@ export default function JadwalPraktikanScreen() {
             <View style={styles.seksi}>
               <Text accessibilityRole="header" style={styles.seksiJudul}>Jadwal saya</Text>
               <Text style={styles.seksiKet}>Pilih sesi untuk presensi</Text>
+            </View>
+
+            <View style={styles.filterRow}>
+              {FILTER_OPSI.map((f) => (
+                <TouchableOpacity
+                  key={f.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: filterWaktu === f.key }}
+                  onPress={() => setFilterWaktu(f.key)}
+                  style={[styles.filterChip, filterWaktu === f.key && styles.filterChipAktif]}
+                >
+                  <Text style={[styles.filterChipText, filterWaktu === f.key && styles.filterChipTextAktif]}>
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
             {dariCache && !error ? (
@@ -145,6 +186,18 @@ const styles = StyleSheet.create({
   seksi: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   seksiJudul: { flexShrink: 1, color: warna.teks, fontSize: 20, lineHeight: 28, fontWeight: "700" },
   seksiKet: { flexShrink: 1, color: warna.teksRedup, fontSize: 13, lineHeight: 20, textAlign: "right" },
+  filterRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pil,
+    borderWidth: 1,
+    borderColor: warna.garisKuat,
+    backgroundColor: warna.kartu,
+  },
+  filterChipAktif: { backgroundColor: warna.utama, borderColor: warna.utama },
+  filterChipText: { color: warna.teksIsi, fontSize: 13, fontWeight: "600" },
+  filterChipTextAktif: { color: warna.utamaTeks },
   secondaryButton: { minHeight: 48, paddingHorizontal: 12, borderRadius: radius.pil, borderWidth: 1, borderColor: warna.garis, backgroundColor: warna.kartu, alignItems: "center", justifyContent: "center" },
   secondaryText: { color: warna.utama, fontSize: 13, lineHeight: 20, fontWeight: "600" },
   cacheNotice: { color: warna.peringatanTeks, fontSize: 13, lineHeight: 21 },

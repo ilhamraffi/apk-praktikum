@@ -2,10 +2,11 @@
 // SRS-12 (Peta Laboratorium Interaktif), SRS-13 (Aktivitas Laboratorium Real-Time),
 // dan SRS-15 (Penanganan Izin & Kondisi Perangkat).
 import { Link, useIsFocused, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   type LayoutChangeEvent,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -32,8 +33,11 @@ import type { Kelas, Koordinat, Lab, Sesi } from "../../types";
 import {
   formatRingkasanSesiLab,
   hitungTileOsmKanvas,
+  latLngKePikselDunia,
+  pikselDuniaKeLatLng,
   proyeksikanTitikKeKanvas,
   ringkasAktivitasLab,
+  spanMeterKeZoomOsm,
   type SesiDenganKelas,
 } from "../../utils/aktivitasLab";
 import {
@@ -81,6 +85,11 @@ export default function PetaLaboratoriumScreen() {
   const [labTerpilihId, setLabTerpilihId] = useState<string | null>(null);
   const [fokusMode, setFokusMode] = useState<"lab" | "pengguna">("lab");
   const [indeksZoom, setIndeksZoom] = useState(1); // default 250m
+  // Pusat peta hasil geser manual pengguna; null berarti ikut fokus otomatis.
+  const [pusatManual, setPusatManual] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
   const sedangMencariLokasi = lokasi.status === "memuat" && !lokasi.koordinat;
   const lokasiTimeout = sedangMencariLokasi && timeoutPercobaan === percobaanLokasi;
@@ -113,6 +122,9 @@ export default function PetaLaboratoriumScreen() {
   );
 
   const pusatPeta = useMemo(() => {
+    if (pusatManual) {
+      return pusatManual;
+    }
     if (fokusMode === "pengguna" && lokasi.koordinat) {
       return {
         latitude: lokasi.koordinat.latitude,
@@ -132,13 +144,14 @@ export default function PetaLaboratoriumScreen() {
       };
     }
     return { latitude: -6.8915, longitude: 107.6107 };
-  }, [fokusMode, labTerpilih, lokasi.koordinat]);
+  }, [pusatManual, fokusMode, labTerpilih, lokasi.koordinat]);
 
   const spanMeter = LEVEL_ZOOM_METER[indeksZoom] ?? 250;
 
   const pilihLab = (item: Lab) => {
     setLabTerpilihId(item.id ?? null);
     setFokusMode("lab");
+    setPusatManual(null);
   };
 
   const perbesarPeta = () => {
@@ -264,8 +277,15 @@ export default function PetaLaboratoriumScreen() {
               spanMeter={spanMeter}
               fokusMode={fokusMode}
               onPilihLab={pilihLab}
-              onFokusPengguna={() => setFokusMode("pengguna")}
-              onFokusLab={() => setFokusMode("lab")}
+              onPindahPusat={setPusatManual}
+              onFokusPengguna={() => {
+                setFokusMode("pengguna");
+                setPusatManual(null);
+              }}
+              onFokusLab={() => {
+                setFokusMode("lab");
+                setPusatManual(null);
+              }}
               onZoomIn={perbesarPeta}
               onZoomOut={perkecilPeta}
             />
@@ -337,6 +357,7 @@ function KanvasPetaInteraktif({
   spanMeter,
   fokusMode,
   onPilihLab,
+  onPindahPusat,
   onFokusPengguna,
   onFokusLab,
   onZoomIn,
@@ -350,12 +371,64 @@ function KanvasPetaInteraktif({
   spanMeter: number;
   fokusMode: "lab" | "pengguna";
   onPilihLab: (lab: Lab) => void;
+  onPindahPusat: (pusat: { latitude: number; longitude: number }) => void;
   onFokusPengguna: () => void;
   onFokusLab: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
 }) {
   const [ukuranKanvas, setUkuranKanvas] = useState({ width: 360, height: 320 });
+
+  // Nilai terbaru disimpan di ref agar PanResponder (dibuat sekali) selalu memakai
+  // pusat/span/callback terkini. Ref hanya diakses dari handler & effect.
+  const pusatRef = useRef(pusat);
+  const spanMeterRef = useRef(spanMeter);
+  const onPindahPusatRef = useRef(onPindahPusat);
+  const geserAwalRef = useRef<{ latitude: number; longitude: number } | null>(
+    null,
+  );
+  const [panResponder, setPanResponder] = useState<ReturnType<
+    typeof PanResponder.create
+  > | null>(null);
+
+  useEffect(() => {
+    pusatRef.current = pusat;
+    spanMeterRef.current = spanMeter;
+    onPindahPusatRef.current = onPindahPusat;
+  });
+
+  useEffect(() => {
+    setPanResponder(
+      PanResponder.create({
+        // Jangan rebut ketukan (marker perlu menerima onPress).
+        onStartShouldSetPanResponder: () => false,
+        // Fase capture: rebut gerakan sebelum ScrollView ikut menggulir halaman.
+        onMoveShouldSetPanResponderCapture: (_, g) =>
+          Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+        onPanResponderGrant: () => {
+          geserAwalRef.current = { ...pusatRef.current };
+        },
+        onPanResponderMove: (_, g) => {
+          const awal = geserAwalRef.current;
+          if (!awal) return;
+          const zoom = spanMeterKeZoomOsm(spanMeterRef.current);
+          const dunia = latLngKePikselDunia(
+            awal.latitude,
+            awal.longitude,
+            zoom,
+          );
+          const baru = pikselDuniaKeLatLng(dunia.x - g.dx, dunia.y - g.dy, zoom);
+          onPindahPusatRef.current(baru);
+        },
+        onPanResponderRelease: () => {
+          geserAwalRef.current = null;
+        },
+        onPanResponderTerminate: () => {
+          geserAwalRef.current = null;
+        },
+      }),
+    );
+  }, []);
 
   const handleLayoutKanvas = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -413,7 +486,11 @@ function KanvasPetaInteraktif({
 
   return (
     <View style={styles.mapOuterWrap}>
-      <View style={styles.mapContainer} onLayout={handleLayoutKanvas}>
+      <View
+        style={styles.mapContainer}
+        onLayout={handleLayoutKanvas}
+        {...(panResponder?.panHandlers ?? {})}
+      >
         {/* Grid cadangan apabila tile OpenStreetMap sedang dimuat / offline */}
         <View accessible={false} style={styles.gridHorizontalA} />
         <View accessible={false} style={styles.gridHorizontalB} />
@@ -638,6 +715,7 @@ function KanvasPetaInteraktif({
       {/* Baris legenda & atribusi OpenStreetMap di bawah kanvas agar tidak tertutup tombol */}
       <View style={styles.mapFooterBar}>
         <View style={styles.legendInlineGroup}>
+          <Text style={styles.dragHint}>Geser peta untuk menjelajah</Text>
           <View style={styles.legendRow}>
             <View
               style={[styles.legendDot, { backgroundColor: warna.suksesTeks }]}
@@ -1177,6 +1255,12 @@ const styles = StyleSheet.create({
   legendRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { color: warna.teksIsi, fontSize: 11, fontWeight: "700" },
+  dragHint: {
+    color: warna.teksRedup,
+    fontSize: 11,
+    fontWeight: "700",
+    fontStyle: "italic",
+  },
   osmAttribution: {
     color: warna.teksRedup,
     fontSize: 10,

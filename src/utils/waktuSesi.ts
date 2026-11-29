@@ -22,6 +22,11 @@ export function keDate(nilai: unknown): Date | null {
   return null;
 }
 
+/** Apakah sesi sudah selesai (status DITUTUP). Sesi selesai tidak bisa diajukan izin. */
+export function sesiSudahSelesai(sesi: Pick<Sesi, "status">): boolean {
+  return sesi.status === "DITUTUP";
+}
+
 /** "DD-MM-YYYY" (atau DD/MM/YYYY) -> bagian tanggal, null jika bukan tanggal kalender yang valid. */
 export function parseTanggal(teks: string) {
   const m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(teks.trim());
@@ -74,6 +79,16 @@ export function gabungWaktu(tanggal: string, jam: string): Date | null {
   const j = parseJam(jam);
   if (!t || !j) return null;
   return new Date(t.tahun, t.bulan - 1, t.hari, j.jam, j.menit, 0, 0);
+}
+
+/** "HH:MM" + `menit` menit -> "HH:MM"; null jika input jam tidak valid. */
+export function tambahMenitKeJam(teksJam: string, menit: number): string | null {
+  const j = parseJam(teksJam);
+  if (!j) return null;
+  const total = j.jam * 60 + j.menit + menit;
+  const jam = Math.floor(total / 60) % 24;
+  const m = total % 60;
+  return `${dua(jam)}:${dua(m)}`;
 }
 
 export const formatTanggalInput = (d: Date) =>

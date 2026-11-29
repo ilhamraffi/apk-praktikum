@@ -1,5 +1,5 @@
 // src/components/asisten/PembukaanSesi.tsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "expo-router";
 import { Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useAuth } from "../../context/AuthContext";
@@ -7,6 +7,7 @@ import {
   acakUlangKodePresensi,
   bukaSesi,
   cariSesiAktifDiLabSama,
+  rotasiKodePresensiJikaKedaluwarsa,
 } from "../../hooks/useSesi";
 import { pesanError } from "../../lib/errors";
 import type { Sesi } from "../../types";
@@ -27,6 +28,22 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
   const bolehMembuka =
     asisten && (sesi.status === "BELUM_DIBUKA" || sesi.status === "DITUTUP");
   const kodeAktif = sesi.kodePresensi?.trim() || "";
+
+  // Rotasi kode otomatis setiap 15 menit selama asisten berada di layar sesi aktif.
+  useEffect(() => {
+    if (!asisten || sesi.status !== "DIBUKA" || !sesi.id || !kodeAktif) return;
+    let aktif = true;
+    const periksa = () => {
+      if (!aktif) return;
+      void rotasiKodePresensiJikaKedaluwarsa(sesi.id!).catch(() => {});
+    };
+    periksa();
+    const timer = setInterval(periksa, 30_000);
+    return () => {
+      aktif = false;
+      clearInterval(timer);
+    };
+  }, [asisten, sesi.status, sesi.id, kodeAktif]);
 
   const mulaiProsesBuka = async () => {
     if (!sesi.id || !bolehMembuka || memeriksaLab || memproses) return;
@@ -164,6 +181,11 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
                 </Text>
               </TouchableOpacity>
             ) : null}
+            {asisten ? (
+              <Text style={styles.kodeHint}>
+                Kode diperbarui otomatis setiap 15 menit.
+              </Text>
+            ) : null}
           </View>
         </>
       )}
@@ -261,6 +283,12 @@ const styles = StyleSheet.create({
     color: warna.utama,
     fontSize: 13,
     fontWeight: "700",
+  },
+  kodeHint: {
+    color: warna.teksRedup,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
   },
   error: { color: warna.error, fontSize: 14, lineHeight: 23, marginTop: 12 },
   loginLink: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start", paddingVertical: 10 },

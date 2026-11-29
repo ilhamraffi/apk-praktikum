@@ -9,7 +9,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useDaftarIzinPraktikan } from "../../hooks/useIzinPraktikan";
 import { useJadwalPraktikan } from "../../hooks/useJadwalPraktikan";
 import { LABEL_STATUS_IZIN } from "../../utils/izinAsisten";
-import { teksWaktuSesi } from "../../utils/waktuSesi";
+import { sesiSudahSelesai, teksWaktuSesi } from "../../utils/waktuSesi";
 import { warna } from "../../theme";
 
 
@@ -46,10 +46,11 @@ export default function IzinPraktikanScreen() {
             {izin.error ? <ErrorBanner message={izin.error} /> : null}
             {jadwal.error ? <ErrorBanner message={jadwal.error} /> : null}
             {targetId && !jadwal.loading && !sesiTarget ? <ErrorBanner message="Sesi tidak ditemukan atau bukan bagian dari kelasmu." /> : null}
-            {sesiTarget && targetId && !sudahMengajukan ? (
+            {sesiTarget && targetId && !sudahMengajukan && !sesiSudahSelesai(sesiTarget) ? (
               <FormIzin uid={user.uid} sessionId={targetId} onSelesai={() => {}} />
             ) : null}
             {sesiTarget && sudahMengajukan ? <Text style={styles.notice}>Pengajuan untuk sesi ini sudah tersimpan.</Text> : null}
+            {sesiTarget && !sudahMengajukan && sesiSudahSelesai(sesiTarget) ? <Text style={styles.notice}>Sesi sudah selesai. Pengajuan izin tidak tersedia.</Text> : null}
             <Text style={styles.sectionTitle}>Status pengajuan saya</Text>
           </View>
         }
@@ -66,6 +67,8 @@ export default function IzinPraktikanScreen() {
                   <HasilAnalisisIzin pengajuan={itemIzin} />
                   <AnalisisUlangIzin key={`${user.uid}:${itemIzin.id}`} uid={user.uid!} pengajuan={itemIzin} dariCache={izin.dariCache} />
                 </>
+              ) : sesiSudahSelesai(item) ? (
+                <Text style={styles.selesai}>Sesi sudah selesai</Text>
               ) : (
                 <Link href={{ pathname: "/praktikan/izin", params: { sesiId: item.id ?? "" } }} asChild>
                   <TouchableOpacity style={styles.action}><Text style={styles.actionText}>Ajukan izin untuk sesi ini</Text></TouchableOpacity>
@@ -104,5 +107,6 @@ const styles = StyleSheet.create({
   rejected: { backgroundColor: warna.errorLatar, color: warna.errorTeks },
   action: { minHeight: 44, justifyContent: "center" },
   actionText: { color: warna.utama, fontWeight: "700" },
+  selesai: { color: warna.teksRedup, fontSize: 13 },
   separator: { height: 14 },
 });

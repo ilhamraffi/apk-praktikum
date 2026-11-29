@@ -12,6 +12,7 @@ import { useJadwalPraktikan } from "../../hooks/useJadwalPraktikan";
 import { usePresensiPraktikan } from "../../hooks/usePresensiPraktikan";
 import { radius, warna } from "../../theme";
 import type { Sesi } from "../../types";
+import { sesiSudahSelesai } from "../../utils/waktuSesi";
 
 export default function DetailSesiPraktikanScreen() {
   const { sesiId } = useLocalSearchParams<{ sesiId?: string | string[] }>();
@@ -107,11 +108,15 @@ export default function DetailSesiPraktikanScreen() {
               <BagianStatusKehadiran key={`${uid}:${id}`} uid={user.uid} sesi={sesi} />
             </View>
             <View style={styles.linkGroup}>
-              <Link href={{ pathname: "/praktikan/izin", params: { sesiId: id } }} asChild>
-                <TouchableOpacity style={styles.secondaryButton} accessibilityRole="link">
-                  <Text style={styles.secondaryText}>Ajukan izin untuk sesi ini</Text>
-                </TouchableOpacity>
-              </Link>
+              {sesiSudahSelesai(sesi) ? (
+                <Text style={styles.notice}>Sesi sudah selesai. Pengajuan izin tidak tersedia.</Text>
+              ) : (
+                <Link href={{ pathname: "/praktikan/izin", params: { sesiId: id } }} asChild>
+                  <TouchableOpacity style={styles.secondaryButton} accessibilityRole="link">
+                    <Text style={styles.secondaryText}>Ajukan izin untuk sesi ini</Text>
+                  </TouchableOpacity>
+                </Link>
+              )}
               <Link href="/praktikan/riwayat" asChild>
                 <TouchableOpacity style={styles.secondaryButton} accessibilityRole="link">
                   <Text style={styles.secondaryText}>Lihat riwayat kehadiran</Text>
@@ -198,6 +203,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: warna.teks, fontSize: 18, lineHeight: 26, fontWeight: "800", marginBottom: 14 },
   message: { color: warna.teksRedup, fontSize: 14, lineHeight: 22 },
   cacheNotice: { color: warna.peringatanTeks, fontSize: 13, lineHeight: 21, marginBottom: 16 },
+  notice: { color: warna.teksRedup, fontSize: 13, lineHeight: 20, textAlign: "center" },
   feedback: { gap: 12 },
   actionButton: { minHeight: 52, padding: 14, borderRadius: radius.pil, backgroundColor: warna.utama, alignItems: "center", justifyContent: "center", marginTop: 4 },
   actionText: { color: warna.utamaTeks, fontSize: 15, fontWeight: "700" },

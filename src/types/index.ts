@@ -80,6 +80,7 @@ export interface Sesi {
   labId?: string;               // rujukan `labs/{labId}` untuk validasi lokasi
   status: SessionStatus;
   kodePresensi?: string | null; // kode acak ruangan saat sesi DIBUKA
+  kodeDibuatPada?: Timestamp | null; // waktu kode presensi terakhir dibuat (untuk rotasi otomatis)
   batasOtomatisTutup?: Timestamp | null; // batas perpanjangan saat sesi dibuka kembali setelah jam selesai
   seriId?: string | null;       // baru: penanda sesi berulang
   pertemuanKe?: number | null;  // baru

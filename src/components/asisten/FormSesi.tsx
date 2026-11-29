@@ -19,15 +19,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { MAKS_PERTEMUAN, type InputSesi } from "../../hooks/useSesi";
 import { pesanError } from "../../lib/errors";
 import type { Kelas, Lab, Sesi } from "../../types";
+import { KalenderPilihTanggal } from "../shared/KalenderPilihTanggal";
+import { PilihJam } from "../shared/PilihJam";
 import {
   formatJamInput,
   formatTanggalInput,
   formatTanggalPanjang,
   gabungWaktu,
   keDate,
-  maskJam,
-  maskTanggal,
   tambahMinggu,
+  tambahMenitKeJam,
 } from "../../utils/waktuSesi";
 import { warna } from "../../theme";
 
@@ -40,6 +41,7 @@ type FormSesiProps = {
 };
 
 const JUMLAH_SEMESTER = 14; // perkiraan jumlah pertemuan dalam satu semester
+const DURASI_MINIMAL_MENIT = 120; // durasi sesi minimal 2 jam (tidak boleh hanya beberapa menit)
 
 export function FormSesi({
   awal,
@@ -70,6 +72,13 @@ export function FormSesi({
   const [memproses, setMemproses] = useState(false);
   const [error, setError] = useState("");
 
+  // Saat jam mulai dipilih, jam selesai otomatis 2 jam setelahnya (masih bisa diubah manual).
+  const aturJamMulai = (teks: string) => {
+    setJamMulai(teks);
+    const selesai = tambahMenitKeJam(teks, DURASI_MINIMAL_MENIT);
+    if (selesai) setJamSelesai(selesai);
+  };
+
   const kelasTerpilih = daftarKelas.find((k) => k.id === classId);
   const labTerpilih = daftarLab.find((l) => l.id === labId);
   const namaPraktikum = kelasTerpilih?.nama ?? awal?.namaPraktikum ?? "";
@@ -86,6 +95,8 @@ export function FormSesi({
     berulang && jumlahValid && mulaiPreview
       ? tambahMinggu(mulaiPreview, jumlahPertemuan - 1)
       : null;
+  // Sesi lintas tengah malam: jam selesai lebih kecil dari jam mulai (22:30 -> 00:30).
+  const lintasMalam = !!jamMulai && !!jamSelesai && jamSelesai < jamMulai;
 
   const submit = async () => {
     setError("");
@@ -106,19 +117,26 @@ export function FormSesi({
       return;
     }
     const mulai = gabungWaktu(tanggal, jamMulai);
-    const selesai = gabungWaktu(tanggal, jamSelesai);
+    const selesaiMentah = gabungWaktu(tanggal, jamSelesai);
     if (!mulai) {
-      setError(
-        "Tanggal harus berformat DD-MM-YYYY (contoh 20-11-2026) dan jam mulai HH:MM (contoh 08:00).",
-      );
+      setError("Pilih tanggal dan isi jam mulai (HH:MM) terlebih dahulu.");
       return;
     }
-    if (!selesai) {
+    if (!selesaiMentah) {
       setError("Jam selesai harus berformat HH:MM (contoh 10:30).");
       return;
     }
-    if (selesai.getTime() <= mulai.getTime()) {
-      setError("Jam selesai harus setelah jam mulai.");
+    // Sesi lintas tengah malam (mis. mulai 22:30, selesai 00:30) dianggap
+    // berakhir keesokan hari, bukan hari yang sama.
+    const selesai =
+      selesaiMentah.getTime() > mulai.getTime()
+        ? selesaiMentah
+        : new Date(selesaiMentah.getTime() + 24 * 60 * 60 * 1000);
+    const durasiMenit = Math.round((selesai.getTime() - mulai.getTime()) / 60000);
+    if (durasiMenit < DURASI_MINIMAL_MENIT) {
+      setError(
+        `Durasi sesi minimal ${DURASI_MINIMAL_MENIT} menit (2 jam). Saat ini hanya ${durasiMenit} menit.`,
+      );
       return;
     }
     if (berulang && !jumlahValid) {
@@ -212,40 +230,36 @@ export function FormSesi({
               </>
             )}
 
-            <Text style={styles.label}>Tanggal (DD-MM-YYYY)</Text>
-            <TextInput
-              style={styles.input}
+            <Text style={styles.label}>Tanggal</Text>
+            <KalenderPilihTanggal
               value={tanggal}
-              onChangeText={(t) => setTanggal(maskTanggal(t))}
-              placeholder="Contoh: 20-11-2026"
-              keyboardType="number-pad"
-              maxLength={10}
+              onChange={setTanggal}
+              placeholder="Pilih tanggal sesi"
             />
 
             <View style={styles.row}>
               <View style={styles.col}>
                 <Text style={styles.label}>Jam mulai</Text>
-                <TextInput
-                  style={styles.input}
+                <PilihJam
                   value={jamMulai}
-                  onChangeText={(t) => setJamMulai(maskJam(t))}
-                  placeholder="08:00"
-                  keyboardType="number-pad"
-                  maxLength={5}
+                  onChange={aturJamMulai}
+                  placeholder="Jam mulai"
                 />
               </View>
               <View style={styles.col}>
                 <Text style={styles.label}>Jam selesai</Text>
-                <TextInput
-                  style={styles.input}
+                <PilihJam
                   value={jamSelesai}
-                  onChangeText={(t) => setJamSelesai(maskJam(t))}
-                  placeholder="10:30"
-                  keyboardType="number-pad"
-                  maxLength={5}
+                  onChange={setJamSelesai}
+                  placeholder="Jam selesai"
                 />
               </View>
             </View>
+            {lintasMalam ? (
+              <Text style={styles.hint}>
+                Sesi melewati tengah malam — berakhir keesokan hari.
+              </Text>
+            ) : null}
 
             <Text style={styles.label}>Laboratorium</Text>
             {daftarLab.length === 0 ? (

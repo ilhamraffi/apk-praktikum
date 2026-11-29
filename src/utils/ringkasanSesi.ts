@@ -78,3 +78,59 @@ export function filterSesiMingguIni<T extends Pick<Sesi, "mulai" | "status">>(
     return ms >= awalHari.getTime() && ms <= batasAkhir.getTime();
   });
 }
+
+export type FilterWaktu = "semua" | "hari" | "minggu" | "bulan";
+
+/**
+ * Menyaring sesi berdasarkan rentang waktu relatif terhadap `sekarang`:
+ * "hari" (hari ini), "minggu" (Senin–Minggu pekan ini), "bulan" (bulan ini),
+ * atau "semua" (tanpa filter). Sesi lama tanpa `mulai` ikut ditampilkan saat "semua".
+ */
+export function filterSesiBerdasarkanWaktu<T extends Pick<Sesi, "mulai">>(
+  daftar: readonly T[],
+  filter: FilterWaktu,
+  sekarang: Date,
+): T[] {
+  if (filter === "semua") return [...daftar];
+
+  const awalHari = new Date(
+    sekarang.getFullYear(),
+    sekarang.getMonth(),
+    sekarang.getDate(),
+    0,
+    0,
+    0,
+    0,
+  );
+  let mulaiRentang = awalHari;
+  let akhirRentang = awalHari;
+
+  if (filter === "hari") {
+    akhirRentang = new Date(awalHari.getTime() + 24 * 60 * 60 * 1000 - 1);
+  } else if (filter === "minggu") {
+    const hari = awalHari.getDay(); // 0 = Minggu
+    const selisih = hari === 0 ? 6 : hari - 1; // mundur ke Senin
+    mulaiRentang = new Date(awalHari.getTime() - selisih * 24 * 60 * 60 * 1000);
+    akhirRentang = new Date(
+      mulaiRentang.getTime() + 7 * 24 * 60 * 60 * 1000 - 1,
+    );
+  } else {
+    mulaiRentang = new Date(sekarang.getFullYear(), sekarang.getMonth(), 1);
+    akhirRentang = new Date(
+      sekarang.getFullYear(),
+      sekarang.getMonth() + 1,
+      0,
+      23,
+      59,
+      59,
+      999,
+    );
+  }
+
+  return daftar.filter((sesi) => {
+    const mulai = keDate(sesi.mulai);
+    if (!mulai) return false;
+    const ms = mulai.getTime();
+    return ms >= mulaiRentang.getTime() && ms <= akhirRentang.getTime();
+  });
+}
