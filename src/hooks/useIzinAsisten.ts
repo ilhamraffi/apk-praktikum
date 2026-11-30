@@ -50,6 +50,24 @@ export async function putuskanPengajuanIzin(input: InputKeputusan): Promise<void
       diputuskanPada: serverTimestamp(),
     });
   });
+
+  // Trigger push notification best-effort lewat backend Vercel bila EXPO_PUBLIC_BACKEND_URL diatur.
+  const baseUrl = process.env.EXPO_PUBLIC_BACKEND_URL?.trim()?.replace(/\/+$/, "");
+  if (baseUrl && typeof fetch === "function" && typeof auth.currentUser?.getIdToken === "function") {
+    void auth.currentUser
+      .getIdToken()
+      .then((idToken) =>
+        fetch(`${baseUrl}/api/notifikasi/kirim`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ jenis: "izin_diputuskan", izinId: ditinjau.id }),
+        }),
+      )
+      .catch(() => {});
+  }
 }
 
 type TargetIzin = { jenis: "daftar"; status: StatusIzin } | { jenis: "detail"; id: string };

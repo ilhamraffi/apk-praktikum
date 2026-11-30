@@ -104,9 +104,10 @@ export default function KelolaKelasScreen() {
   const [formTerbuka, setFormTerbuka] = useState(false);
   const [editKelas, setEditKelas] = useState<Kelas | null>(null);
   const [kelasDihapus, setKelasDihapus] = useState<Kelas | null>(null);
-  const [kelasPeserta, setKelasPeserta] = useState<Kelas | null>(null);
+  const [kelasPesertaId, setKelasPesertaId] = useState<string | null>(null);
   const [memprosesHapus, setMemprosesHapus] = useState(false);
   const [errorHapus, setErrorHapus] = useState<string | null>(null);
+  const kelasPeserta = kelasPesertaId ? (mapKelas.get(kelasPesertaId) ?? null) : null;
 
   // State untuk tab Sesi
   const [formSesiTerbuka, setFormSesiTerbuka] = useState(false);
@@ -202,15 +203,6 @@ export default function KelolaKelasScreen() {
 
   const headerBersama = (
     <View style={styles.header}>
-      <View style={styles.brandRow}>
-        <Link href="/asisten" dismissTo asChild>
-          <TouchableOpacity accessibilityRole="link" style={styles.backLink}>
-            <Text style={styles.backArrow}>‹</Text>
-            <Text style={styles.backText}>Kembali ke jadwal</Text>
-          </TouchableOpacity>
-        </Link>
-      </View>
-
       {/* Segmen pilihan: Kelas & Sesi */}
       <View accessibilityRole="tablist" style={styles.segmentWrap}>
         <Pressable
@@ -255,9 +247,7 @@ export default function KelolaKelasScreen() {
               <Text style={styles.countText}>{kelas.length} kelas</Text>
             </View>
           </View>
-          <Text style={styles.subtitle}>
-            Kelola kelas dan daftar pesertanya.
-          </Text>
+
           <TouchableOpacity
             style={styles.primaryBtn}
             onPress={() => {
@@ -280,9 +270,6 @@ export default function KelolaKelasScreen() {
               <Text style={styles.countText}>{sesi.length} pertemuan</Text>
             </View>
           </View>
-          <Text style={styles.subtitle}>
-            Kelola seluruh sesi yang telah Anda buat. Sesi berulang dapat diubah atau dihapus sekaligus.
-          </Text>
           <TouchableOpacity
             style={styles.primaryBtn}
             onPress={() => {
@@ -320,7 +307,7 @@ export default function KelolaKelasScreen() {
                 </View>
                 <TouchableOpacity
                   style={styles.manageBtn}
-                  onPress={() => setKelasPeserta(item)}
+                  onPress={() => setKelasPesertaId(item.id ?? null)}
                 >
                   <Text style={styles.manageText}>Peserta</Text>
                 </TouchableOpacity>
@@ -587,7 +574,7 @@ export default function KelolaKelasScreen() {
           visible={Boolean(kelasPeserta)}
           kelas={kelasPeserta}
           daftarPraktikan={daftarPraktikan}
-          onBatal={() => setKelasPeserta(null)}
+          onBatal={() => setKelasPesertaId(null)}
           onTambah={(uid) => tambahPeserta(kelasPeserta.id!, uid)}
           onHapus={(uid) => hapusPeserta(kelasPeserta.id!, uid)}
         />
@@ -608,10 +595,6 @@ const styles = StyleSheet.create({
   },
   separator: { height: 16 },
   header: { marginBottom: 24 },
-  brandRow: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
-  backLink: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, marginLeft: -8 },
-  backArrow: { color: warna.utama, fontSize: 28, lineHeight: 32 },
-  backText: { color: warna.utama, fontSize: 14, lineHeight: 22, fontWeight: "600" },
   segmentWrap: {
     flexDirection: "row",
     backgroundColor: warna.permukaanLembut,

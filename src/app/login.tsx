@@ -1,7 +1,7 @@
 // src/app/login.tsx
 import { Link } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FormField } from "../components/shared/FormField";
 import { Loading } from "../components/shared/StatusLayar";
@@ -9,6 +9,8 @@ import { useAuth } from "../context/AuthContext";
 import { pesanError } from "../lib/errors";
 import { radius, warna } from "../theme";
 import { errEmail, errSandi } from "../utils/validasiAkun";
+
+const logoBrand = require("../../assets/images/brand-logo.png");
 
 export default function LoginScreen() {
   const { signIn, loading } = useAuth();
@@ -45,8 +47,12 @@ export default function LoginScreen() {
         <Text style={styles.sapaan}>Selamat datang</Text>
         <View style={styles.brandRow}>
           <View style={styles.logo}>
-            <View style={styles.labuLeher} />
-            <View style={styles.labuBadan} />
+            <Image
+              source={logoBrand}
+              accessibilityLabel="Logo HadirLab"
+              resizeMode="contain"
+              style={styles.logoImage}
+            />
           </View>
           <View>
             <Text style={styles.brand}>HadirLab</Text>
@@ -115,25 +121,11 @@ const styles = StyleSheet.create({
     backgroundColor: warna.permukaan,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  labuLeher: {
-    width: 8,
-    height: 10,
-    borderWidth: 2,
-    borderBottomWidth: 0,
-    borderColor: warna.utama,
-    borderTopLeftRadius: 2,
-    borderTopRightRadius: 2,
-  },
-  labuBadan: {
-    width: 22,
-    height: 14,
-    borderWidth: 2,
-    borderColor: warna.utama,
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
+  logoImage: {
+    width: 40,
+    height: 40,
   },
   brand: { color: warna.teks, fontSize: 28, fontWeight: "800" },
   tagline: { color: warna.teksRedup, fontSize: 13, marginTop: 2 },

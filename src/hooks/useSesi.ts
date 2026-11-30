@@ -15,6 +15,7 @@ import {
 } from "@react-native-firebase/firestore";
 import { auth, db } from "../lib/firebase";
 import { pesanError } from "../lib/errors";
+import { kirimNotifikasiKegiatan } from "../lib/notifikasi";
 import type { Kelas, Sesi } from "../types";
 import {
   formatJamInput,
@@ -379,6 +380,16 @@ export async function perbaruiSesi(
     ...input,
     asistenUid: sesiSekarang.asistenUid ?? uid ?? null,
   });
+
+  const jadwalBerubah =
+    (input.mulai && input.mulai.getTime() !== keDate(sesiSekarang.mulai)?.getTime()) ||
+    (input.selesai && input.selesai.getTime() !== keDate(sesiSekarang.selesai)?.getTime()) ||
+    (input.labId !== undefined && input.labId !== sesiSekarang.labId) ||
+    (input.ruangan !== undefined && input.ruangan.trim() !== sesiSekarang.ruangan);
+
+  if (jadwalBerubah) {
+    void kirimNotifikasiKegiatan({ jenis: "jadwal_berubah", sessionId: id });
+  }
 }
 
 /** Hapus sesi beserta subkoleksi attendance-nya. */
@@ -489,6 +500,7 @@ export async function bukaSesi(
     // Fallback aman apabila Firestore Security Rules di server menolak field tambahan
     await updateDoc(sesiRef, { status: "DIBUKA" });
   }
+  void kirimNotifikasiKegiatan({ jenis: "sesi_dibuka", sessionId: id });
   return kodeBaru;
 }
 
@@ -627,6 +639,10 @@ export async function perbaruiSeriSesi(
     });
   });
   await batch.commit();
+  const pertamaId = daftarSeri[0]?.id;
+  if (pertamaId) {
+    void kirimNotifikasiKegiatan({ jenis: "jadwal_berubah", sessionId: pertamaId });
+  }
 }
 
 /** Menghapus seluruh sesi dalam satu rangkaian seri pertemuan (`seriId`) sekaligus. */

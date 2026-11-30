@@ -138,10 +138,10 @@ export default function KelolaLabScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.brandRow}>
-              <Link href="/asisten" dismissTo asChild>
+              <Link href="/asisten" replace asChild>
                 <TouchableOpacity accessibilityRole="link" style={styles.backLink}>
                   <Text style={styles.backArrow}>‹</Text>
-                  <Text style={styles.backText}>Kembali ke jadwal</Text>
+                  <Text style={styles.backText}>Kembali</Text>
                 </TouchableOpacity>
               </Link>
             </View>

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KartuJadwalPraktikan } from "../../components/praktikan/KartuJadwal";
+import { DropdownFilterWaktu } from "../../components/shared/DropdownFilterWaktu";
 import { HeaderBeranda } from "../../components/shared/HeaderBeranda";
 import { KartuStatistik } from "../../components/shared/KartuStatistik";
 import { PeringatanNotifikasi } from "../../components/shared/PeringatanPerangkat";
@@ -18,13 +19,6 @@ import {
   ringkasSesi,
   type FilterWaktu,
 } from "../../utils/ringkasanSesi";
-
-const FILTER_OPSI: { key: FilterWaktu; label: string }[] = [
-  { key: "semua", label: "Semua" },
-  { key: "hari", label: "Hari ini" },
-  { key: "minggu", label: "Minggu ini" },
-  { key: "bulan", label: "Bulan ini" },
-];
 
 export default function JadwalPraktikanScreen() {
   const {
@@ -127,23 +121,7 @@ export default function JadwalPraktikanScreen() {
 
             <View style={styles.seksi}>
               <Text accessibilityRole="header" style={styles.seksiJudul}>Jadwal saya</Text>
-              <Text style={styles.seksiKet}>Pilih sesi untuk presensi</Text>
-            </View>
-
-            <View style={styles.filterRow}>
-              {FILTER_OPSI.map((f) => (
-                <TouchableOpacity
-                  key={f.key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: filterWaktu === f.key }}
-                  onPress={() => setFilterWaktu(f.key)}
-                  style={[styles.filterChip, filterWaktu === f.key && styles.filterChipAktif]}
-                >
-                  <Text style={[styles.filterChipText, filterWaktu === f.key && styles.filterChipTextAktif]}>
-                    {f.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              <DropdownFilterWaktu nilai={filterWaktu} onUbah={setFilterWaktu} />
             </View>
 
             {dariCache && !error ? (
@@ -185,19 +163,6 @@ const styles = StyleSheet.create({
   statistik: { flexDirection: "row", gap: 10 },
   seksi: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   seksiJudul: { flexShrink: 1, color: warna.teks, fontSize: 20, lineHeight: 28, fontWeight: "700" },
-  seksiKet: { flexShrink: 1, color: warna.teksRedup, fontSize: 13, lineHeight: 20, textAlign: "right" },
-  filterRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pil,
-    borderWidth: 1,
-    borderColor: warna.garisKuat,
-    backgroundColor: warna.kartu,
-  },
-  filterChipAktif: { backgroundColor: warna.utama, borderColor: warna.utama },
-  filterChipText: { color: warna.teksIsi, fontSize: 13, fontWeight: "600" },
-  filterChipTextAktif: { color: warna.utamaTeks },
   secondaryButton: { minHeight: 48, paddingHorizontal: 12, borderRadius: radius.pil, borderWidth: 1, borderColor: warna.garis, backgroundColor: warna.kartu, alignItems: "center", justifyContent: "center" },
   secondaryText: { color: warna.utama, fontSize: 13, lineHeight: 20, fontWeight: "600" },
   cacheNotice: { color: warna.peringatanTeks, fontSize: 13, lineHeight: 21 },

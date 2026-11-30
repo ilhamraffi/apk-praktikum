@@ -477,6 +477,7 @@ test("halaman detail sesi terpisah dari form presensi dan menautkan ke /praktika
     },
     "../../hooks/useJadwalPraktikan": { useJadwalPraktikan: () => jadwalState },
     "../../hooks/usePresensiPraktikan": { usePresensiPraktikan: () => presensiState },
+    "../../utils/waktuSesi": loadSource("src/utils/waktuSesi.ts"),
     "../../components/praktikan/RingkasanPresensi": { RingkasanPresensi: "RingkasanPresensi" },
     "../../components/asisten/InformasiSesi": { InformasiSesi: "InformasiSesi" },
     "../../components/asisten/StatusSesi": { StatusSesi: "StatusSesi" },

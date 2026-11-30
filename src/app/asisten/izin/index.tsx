@@ -29,11 +29,8 @@ function DaftarIzin({ asistenUid }: { asistenUid: string }) {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Link href="/asisten" dismissTo asChild>
-              <TouchableOpacity accessibilityRole="link" style={styles.linkButton}><Text style={styles.link}>Kembali ke jadwal asisten</Text></TouchableOpacity>
-            </Link>
             <Text accessibilityRole="header" style={styles.title}>Pemeriksaan izin</Text>
-            <Text style={styles.subtitle}>Baca alasan dan kategori AI, lalu berikan keputusan pada detail pengajuan.</Text>
+            <Text style={styles.subtitle}>Periksa alasan dan lihat analisa bedasarkan AI</Text>
             <View style={styles.filters}>
               {FILTER.map((nilai) => (
                 <TouchableOpacity key={nilai} accessibilityRole="button" accessibilityState={{ selected: status === nilai }} onPress={() => setStatus(nilai)} style={[styles.filter, status === nilai && styles.activeFilter]}>

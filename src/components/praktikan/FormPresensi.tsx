@@ -11,13 +11,17 @@ type Props = {
   sesi: Sesi;
   visible: boolean;
   onClose: () => void;
-  onSubmit: (catatan: string) => Promise<void>;
+  onSubmit: (catatan: string, kodePresensi?: string) => Promise<void>;
   pesanNonaktif?: string;
 };
 
 export function FormPresensi(props: Props) {
   // Form baru setiap dibuka, sehingga catatan akun/sesi sebelumnya tidak tersisa.
   return props.visible ? <IsiFormPresensi {...props} /> : null;
+}
+
+function bersihkanKodePresensi(teks: string): string {
+  return teks.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6);
 }
 
 function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
@@ -28,7 +32,7 @@ function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
   const terkunci = useRef(false);
   const aktif = useRef(true);
   const insets = useSafeAreaInsets();
-  const kodeWajib = typeof sesi.kodePresensi === "string" ? sesi.kodePresensi.trim().toUpperCase() : "";
+  const kodeWajib = typeof sesi.kodePresensi === "string" ? bersihkanKodePresensi(sesi.kodePresensi) : "";
 
   useEffect(() => {
     aktif.current = true;
@@ -39,8 +43,9 @@ function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
   const submit = async () => {
     // Ref menolak ketukan kedua bahkan sebelum React selesai merender tombol.
     if (terkunci.current || pesanNonaktif) return;
+    let kodeTervalidasi: string | undefined;
     if (kodeWajib) {
-      const bersih = kodeInput.trim().toUpperCase();
+      const bersih = bersihkanKodePresensi(kodeInput);
       if (!bersih) {
         setError("Masukkan kode presensi yang ditampilkan oleh asisten di laboratorium.");
         return;
@@ -49,12 +54,13 @@ function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
         setError("Kode presensi tidak sesuai. Periksa kembali kode dari asisten.");
         return;
       }
+      kodeTervalidasi = bersih;
     }
     terkunci.current = true;
     setMemproses(true);
     setError("");
     try {
-      await onSubmit(validasiCatatanPresensi(catatan));
+      await onSubmit(validasiCatatanPresensi(catatan), kodeTervalidasi);
       if (aktif.current) onClose();
     } catch (err) {
       if (aktif.current) setError(pesanError(err));
@@ -80,12 +86,20 @@ function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
                 <TextInput
                   accessibilityLabel="Kode presensi ruangan"
                   value={kodeInput}
-                  onChangeText={(t) => setKodeInput(t.replace(/\s+/g, "").toUpperCase())}
+                  onChangeText={(t) => {
+                    const bersih = bersihkanKodePresensi(t);
+                    setKodeInput(bersih);
+                    if (error) setError("");
+                  }}
                   placeholder="Contoh: K8M4P2"
                   placeholderTextColor={warna.placeholder}
+                  keyboardType={Platform.OS === "android" ? "visible-password" : "ascii-capable"}
                   autoCapitalize="characters"
                   autoCorrect={false}
-                  maxLength={8}
+                  spellCheck={false}
+                  autoComplete="off"
+                  importantForAutofill="no"
+                  maxLength={6}
                   editable={!memproses && !pesanNonaktif}
                   style={styles.kodeInput}
                 />

@@ -123,14 +123,48 @@ export function teksWaktuSesi(
   return `${formatTanggalPanjang(mulai)}, ${jam}`;
 }
 
-/** Pembanding urutan jadwal: tanggal mulai naik; sesi lama (tanpa mulai) di akhir. */
+/**
+ * Pembanding urutan jadwal pintar:
+ * 1. Sesi yang sedang DIBUKA selalu paling atas (paling awal mulai lebih dulu).
+ * 2. Sesi BELUM_DIBUKA yang akan datang / terdekat dari waktu sekarang (mulai naik).
+ * 3. Sesi BELUM_DIBUKA yang waktunya sudah lewat (paling baru lebih dulu).
+ * 4. Sesi yang sudah DITUTUP berada di bawah (paling baru lebih dulu).
+ * Sesi lama tanpa timestamp `mulai` diletakkan di akhir kelompoknya.
+ */
 export function urutkanSesi(
-  a: Pick<Sesi, "mulai" | "namaPraktikum" | "modul">,
-  b: Pick<Sesi, "mulai" | "namaPraktikum" | "modul">,
+  a: Pick<Sesi, "mulai" | "selesai" | "status" | "namaPraktikum" | "modul">,
+  b: Pick<Sesi, "mulai" | "selesai" | "status" | "namaPraktikum" | "modul">,
+  sekarangMs = Date.now(),
 ): number {
-  const ma = keDate(a.mulai)?.getTime() ?? Number.MAX_SAFE_INTEGER;
-  const mb = keDate(b.mulai)?.getTime() ?? Number.MAX_SAFE_INTEGER;
-  if (ma !== mb) return ma < mb ? -1 : 1;
+  const rank = (s: Pick<Sesi, "mulai" | "selesai" | "status">): number => {
+    if (s.status === "DIBUKA") return 0;
+    if (s.status === "DITUTUP") return 3;
+    const mulai = keDate(s.mulai)?.getTime() ?? null;
+    const selesai = keDate(s.selesai)?.getTime() ?? null;
+    if (mulai == null) return 2;
+    const batasAktif = selesai ?? mulai;
+    return batasAktif >= sekarangMs ? 1 : 2;
+  };
+
+  const ra = rank(a);
+  const rb = rank(b);
+  if (ra !== rb) return ra < rb ? -1 : 1;
+
+  const ma = keDate(a.mulai)?.getTime() ?? null;
+  const mb = keDate(b.mulai)?.getTime() ?? null;
+
+  if (ra === 0 || ra === 1) {
+    // Sedang dibuka atau jadwal mendatang: yang paling dekat (mulai terkecil) di paling atas
+    const va = ma ?? Number.MAX_SAFE_INTEGER;
+    const vb = mb ?? Number.MAX_SAFE_INTEGER;
+    if (va !== vb) return va < vb ? -1 : 1;
+  } else {
+    // Sudah lewat atau ditutup: yang paling baru di atas
+    const va = ma ?? Number.MIN_SAFE_INTEGER;
+    const vb = mb ?? Number.MIN_SAFE_INTEGER;
+    if (va !== vb) return va > vb ? -1 : 1;
+  }
+
   return (
     (a.namaPraktikum ?? "").localeCompare(b.namaPraktikum ?? "") ||
     (a.modul ?? "").localeCompare(b.modul ?? "")

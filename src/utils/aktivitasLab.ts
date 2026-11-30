@@ -53,10 +53,11 @@ export function ringkasAktivitasLab(
     return { berlangsung: [], berikutnya: null, totalSesi: 0 };
   }
 
+  const waktuSekarang = sekarang.getTime();
   const sesiLab = daftarSesi
     .filter((item) => sesiCocokDenganLab(item, lab))
     .slice()
-    .sort(urutkanSesi);
+    .sort((a, b) => urutkanSesi(a, b, waktuSekarang));
 
   const bungkus = (sesi: Sesi): SesiDenganKelas => ({
     sesi,
@@ -68,7 +69,6 @@ export function ringkasAktivitasLab(
     .map(bungkus);
 
   const calonBerikutnya = sesiLab.filter((item) => item.status === "BELUM_DIBUKA");
-  const waktuSekarang = sekarang.getTime();
 
   // Prioritaskan sesi BELUM_DIBUKA yang waktunya >= sekarang (atau sesi terdekat jika sudah lewat/tanpa timestamp).
   const akanDatang = calonBerikutnya.filter((item) => {
@@ -104,6 +104,9 @@ export function formatRingkasanSesiLab(item: SesiDenganKelas): {
 const RUTE_NOTIFIKASI_VALID = [
   /^\/praktikan\/[A-Za-z0-9_-]+$/,
   /^\/praktikan\/presensi\/[A-Za-z0-9_-]+$/,
+  /^\/praktikan\/denda\/[A-Za-z0-9_-]+$/,
+  /^\/praktikan\/denda$/,
+  /^\/praktikan\/pembayaran$/,
   /^\/praktikan\/izin$/,
   /^\/praktikan\/riwayat$/,
   /^\/praktikan$/,
@@ -113,6 +116,7 @@ const RUTE_NOTIFIKASI_VALID = [
   /^\/asisten\/lab$/,
   /^\/asisten\/kelas$/,
   /^\/asisten$/,
+  /^\/aslab$/,
   /^\/peta$/,
 ];
 

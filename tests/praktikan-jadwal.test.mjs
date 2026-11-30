@@ -192,8 +192,13 @@ function screenHarness({ detail = true, id = "satu", user = { uid: "praktikan-a"
   const createElement = (type, props) => ({ type, props });
   const native = Object.fromEntries(["FlatList", "ScrollView", "Text", "TouchableOpacity", "View"].map((name) => [name, name]));
   native.StyleSheet = { create: (styles) => styles };
+  const reactStub = {
+    useMemo: (fn) => fn(),
+    useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
+  };
   const exports = loadSource(detail ? "src/app/praktikan/[sesiId].tsx" : "src/app/praktikan/index.tsx", {
     "../../theme": theme,
+    react: reactStub,
     "react/jsx-runtime": { jsx: createElement, jsxs: createElement },
     "expo-router": { Link: "Link", Redirect: "Redirect", useLocalSearchParams: () => ({ sesiId: id }) },
     "react-native": native,
@@ -204,10 +209,12 @@ function screenHarness({ detail = true, id = "satu", user = { uid: "praktikan-a"
       return { sesi: [sesi("satu", "a")], kelas: [kelas("a")], mapKelas: new Map([["a", kelas("a")]]), loading: false, error: null, dariCache: false, cobaLagi: () => {}, ...jadwal };
     } },
     "../../components/shared/StatusLayar": { Loading: "Loading", Empty: "Empty", ErrorBanner: "ErrorBanner" },
+    "../../components/shared/DropdownFilterWaktu": { DropdownFilterWaktu: "DropdownFilterWaktu" },
     "../../components/shared/HeaderBeranda": { HeaderBeranda: "HeaderBeranda" },
     "../../components/shared/KartuStatistik": { KartuStatistik: "KartuStatistik" },
     "../../components/shared/PeringatanPerangkat": { PeringatanNotifikasi: "PeringatanNotifikasi" },
     "../../utils/ringkasanSesi": ringkasanSesi,
+    "../../utils/waktuSesi": waktuSesi,
     "../../components/asisten/InformasiSesi": { InformasiSesi: "InformasiSesi" },
     "../../components/asisten/StatusSesi": { StatusSesi: "StatusSesi" },
     "../../components/praktikan/KartuJadwal": { KartuJadwalPraktikan: "KartuJadwalPraktikan" },
