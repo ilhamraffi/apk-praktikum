@@ -18,19 +18,19 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MAKS_PERTEMUAN, type InputSesi } from "../../hooks/useSesi";
 import { pesanError } from "../../lib/errors";
+import { warna } from "../../theme";
 import type { Kelas, Lab, Sesi } from "../../types";
-import { KalenderPilihTanggal } from "../shared/KalenderPilihTanggal";
-import { PilihJam } from "../shared/PilihJam";
 import {
   formatJamInput,
   formatTanggalInput,
   formatTanggalPanjang,
   gabungWaktu,
   keDate,
-  tambahMinggu,
   tambahMenitKeJam,
+  tambahMinggu,
 } from "../../utils/waktuSesi";
-import { warna } from "../../theme";
+import { KalenderPilihTanggal } from "../shared/KalenderPilihTanggal";
+import { PilihJam } from "../shared/PilihJam";
 
 type FormSesiProps = {
   awal?: Sesi | null;
@@ -67,6 +67,7 @@ export function FormSesi({
     selesaiAwal ? formatJamInput(selesaiAwal) : "",
   );
   const [labId, setLabId] = useState(awal?.labId ?? "");
+  const [dropdownKelasTerbuka, setDropdownKelasTerbuka] = useState(false);
   const [ulang, setUlang] = useState(false);
   const [jumlah, setJumlah] = useState(String(JUMLAH_SEMESTER));
   const [memproses, setMemproses] = useState(false);
@@ -132,7 +133,9 @@ export function FormSesi({
       selesaiMentah.getTime() > mulai.getTime()
         ? selesaiMentah
         : new Date(selesaiMentah.getTime() + 24 * 60 * 60 * 1000);
-    const durasiMenit = Math.round((selesai.getTime() - mulai.getTime()) / 60000);
+    const durasiMenit = Math.round(
+      (selesai.getTime() - mulai.getTime()) / 60000,
+    );
     if (durasiMenit < DURASI_MINIMAL_MENIT) {
       setError(
         `Durasi sesi minimal ${DURASI_MINIMAL_MENIT} menit (2 jam). Saat ini hanya ${durasiMenit} menit.`,
@@ -177,217 +180,268 @@ export function FormSesi({
             keyboardShouldPersistTaps="handled"
           >
             <View accessibilityViewIsModal style={styles.sheet}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {awal ? "Ubah sesi" : "Tambah sesi"}
-            </Text>
-
-            <Text style={styles.label}>Kelas (praktikum)</Text>
-            {daftarKelas.length === 0 ? (
-              <Text style={styles.hint}>
-                Belum ada kelas. Buat kelas terlebih dahulu di halaman Kelas.
+              <Text accessibilityRole="header" style={styles.title}>
+                {awal ? "Ubah sesi" : "Tambah sesi"}
               </Text>
-            ) : (
-              <View style={styles.chipRow}>
-                {daftarKelas.map((k) => {
-                  const aktif = classId === k.id;
-                  return (
+
+              <Text style={styles.label}>Kelas (praktikum)</Text>
+              {daftarKelas.length === 0 ? (
+                <Text style={styles.hint}>
+                  Belum ada kelas. Buat kelas terlebih dahulu di halaman Kelas.
+                </Text>
+              ) : (
+                <View style={styles.dropdownWrap}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      kelasTerpilih
+                        ? `${kelasTerpilih.nama} (${kelasTerpilih.kode})`
+                        : "Pilih kelas praktikum"
+                    }
+                    activeOpacity={0.85}
+                    onPress={() => setDropdownKelasTerbuka((v) => !v)}
+                    style={[
+                      styles.dropdownTrigger,
+                      dropdownKelasTerbuka && styles.dropdownTriggerActive,
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={
+                        kelasTerpilih
+                          ? styles.dropdownValue
+                          : styles.dropdownPlaceholder
+                      }
+                    >
+                      {kelasTerpilih
+                        ? `${kelasTerpilih.nama} (${kelasTerpilih.kode})`
+                        : "Pilih kelas praktikum"}
+                    </Text>
+                    <Text accessible={false} style={styles.dropdownArrow}>
+                      {dropdownKelasTerbuka ? "▴" : "▾"}
+                    </Text>
+                  </TouchableOpacity>
+                  {dropdownKelasTerbuka ? (
+                    <View style={styles.dropdownList}>
+                      {daftarKelas.map((k) => {
+                        const aktif = classId === k.id;
+                        return (
+                          <TouchableOpacity
+                            key={k.id}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: aktif }}
+                            onPress={() => {
+                              setClassId(k.id ?? "");
+                              setDropdownKelasTerbuka(false);
+                            }}
+                            style={[
+                              styles.dropdownItem,
+                              aktif && styles.dropdownItemActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.dropdownItemText,
+                                aktif && styles.dropdownItemTextActive,
+                              ]}
+                            >
+                              {k.nama} ({k.kode})
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+              )}
+              {namaPraktikum ? (
+                <Text style={styles.hint}>Nama praktikum: {namaPraktikum}</Text>
+              ) : null}
+
+              {berulang ? (
+                <Text style={styles.hint}>
+                  Modul diberi nomor otomatis (Pertemuan 1, 2, ...). Tiap
+                  pertemuan bisa diubah satu per satu nanti.
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.label}>Modul</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={modul}
+                    onChangeText={setModul}
+                    placeholder="Contoh: Modul 1"
+                  />
+                </>
+              )}
+
+              <Text style={styles.label}>Tanggal</Text>
+              <KalenderPilihTanggal
+                value={tanggal}
+                onChange={setTanggal}
+                placeholder="Pilih tanggal sesi"
+              />
+
+              <View style={styles.row}>
+                <View style={styles.col}>
+                  <Text style={styles.label}>Jam mulai</Text>
+                  <PilihJam
+                    value={jamMulai}
+                    onChange={aturJamMulai}
+                    placeholder="Jam mulai"
+                  />
+                </View>
+                <View style={styles.col}>
+                  <Text style={styles.label}>Jam selesai</Text>
+                  <PilihJam
+                    value={jamSelesai}
+                    onChange={setJamSelesai}
+                    placeholder="Jam selesai"
+                  />
+                </View>
+              </View>
+              {lintasMalam ? (
+                <Text style={styles.hint}>
+                  Sesi melewati tengah malam — berakhir keesokan hari.
+                </Text>
+              ) : null}
+
+              <Text style={styles.label}>Laboratorium</Text>
+              {daftarLab.length === 0 ? (
+                <Text style={styles.hint}>
+                  Belum ada laboratorium. Buat laboratorium terlebih dahulu di
+                  halaman Laboratorium.
+                </Text>
+              ) : (
+                <View style={styles.chipRow}>
+                  {daftarLab.map((l) => {
+                    const aktif = labId === l.id;
+                    return (
+                      <TouchableOpacity
+                        key={l.id}
+                        onPress={() => setLabId(l.id ?? "")}
+                        style={[styles.chip, aktif && styles.chipActive]}
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            aktif && styles.chipTextActive,
+                          ]}
+                        >
+                          {l.nama}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+
+              {modeTambah ? (
+                <>
+                  <Text style={styles.label}>Pengulangan</Text>
+                  <View style={styles.chipRow}>
                     <TouchableOpacity
-                      key={k.id}
-                      onPress={() => setClassId(k.id ?? "")}
-                      style={[styles.chip, aktif && styles.chipActive]}
+                      onPress={() => setUlang(false)}
+                      style={[styles.chip, !ulang && styles.chipActive]}
                     >
                       <Text
                         style={[
                           styles.chipText,
-                          aktif && styles.chipTextActive,
+                          !ulang && styles.chipTextActive,
                         ]}
                       >
-                        {k.nama} ({k.kode})
+                        Sekali saja
                       </Text>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-            {namaPraktikum ? (
-              <Text style={styles.hint}>Nama praktikum: {namaPraktikum}</Text>
-            ) : null}
-
-            {berulang ? (
-              <Text style={styles.hint}>
-                Modul diberi nomor otomatis (Pertemuan 1, 2, ...). Tiap
-                pertemuan bisa diubah satu per satu nanti.
-              </Text>
-            ) : (
-              <>
-                <Text style={styles.label}>Modul</Text>
-                <TextInput
-                  style={styles.input}
-                  value={modul}
-                  onChangeText={setModul}
-                  placeholder="Contoh: Modul 1"
-                />
-              </>
-            )}
-
-            <Text style={styles.label}>Tanggal</Text>
-            <KalenderPilihTanggal
-              value={tanggal}
-              onChange={setTanggal}
-              placeholder="Pilih tanggal sesi"
-            />
-
-            <View style={styles.row}>
-              <View style={styles.col}>
-                <Text style={styles.label}>Jam mulai</Text>
-                <PilihJam
-                  value={jamMulai}
-                  onChange={aturJamMulai}
-                  placeholder="Jam mulai"
-                />
-              </View>
-              <View style={styles.col}>
-                <Text style={styles.label}>Jam selesai</Text>
-                <PilihJam
-                  value={jamSelesai}
-                  onChange={setJamSelesai}
-                  placeholder="Jam selesai"
-                />
-              </View>
-            </View>
-            {lintasMalam ? (
-              <Text style={styles.hint}>
-                Sesi melewati tengah malam — berakhir keesokan hari.
-              </Text>
-            ) : null}
-
-            <Text style={styles.label}>Laboratorium</Text>
-            {daftarLab.length === 0 ? (
-              <Text style={styles.hint}>
-                Belum ada laboratorium. Buat laboratorium terlebih dahulu di
-                halaman Laboratorium.
-              </Text>
-            ) : (
-              <View style={styles.chipRow}>
-                {daftarLab.map((l) => {
-                  const aktif = labId === l.id;
-                  return (
                     <TouchableOpacity
-                      key={l.id}
-                      onPress={() => setLabId(l.id ?? "")}
-                      style={[styles.chip, aktif && styles.chipActive]}
+                      onPress={() => setUlang(true)}
+                      style={[styles.chip, ulang && styles.chipActive]}
                     >
                       <Text
-                        style={[styles.chipText, aktif && styles.chipTextActive]}
+                        style={[
+                          styles.chipText,
+                          ulang && styles.chipTextActive,
+                        ]}
                       >
-                        {l.nama}
+                        Tiap minggu
                       </Text>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
+                  </View>
 
-            {modeTambah ? (
-              <>
-                <Text style={styles.label}>Pengulangan</Text>
-                <View style={styles.chipRow}>
-                  <TouchableOpacity
-                    onPress={() => setUlang(false)}
-                    style={[styles.chip, !ulang && styles.chipActive]}
-                  >
-                    <Text
-                      style={[styles.chipText, !ulang && styles.chipTextActive]}
-                    >
-                      Sekali saja
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setUlang(true)}
-                    style={[styles.chip, ulang && styles.chipActive]}
-                  >
-                    <Text
-                      style={[styles.chipText, ulang && styles.chipTextActive]}
-                    >
-                      Tiap minggu
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {ulang ? (
-                  <>
-                    <Text style={styles.label}>Jumlah pertemuan</Text>
-                    <View style={styles.chipRow}>
-                      {[8, JUMLAH_SEMESTER, 16].map((n) => (
-                        <TouchableOpacity
-                          key={n}
-                          onPress={() => setJumlah(String(n))}
-                          style={[
-                            styles.chip,
-                            jumlah === String(n) && styles.chipActive,
-                          ]}
-                        >
-                          <Text
+                  {ulang ? (
+                    <>
+                      <Text style={styles.label}>Jumlah pertemuan</Text>
+                      <View style={styles.chipRow}>
+                        {[8, JUMLAH_SEMESTER, 16].map((n) => (
+                          <TouchableOpacity
+                            key={n}
+                            onPress={() => setJumlah(String(n))}
                             style={[
-                              styles.chipText,
-                              jumlah === String(n) && styles.chipTextActive,
+                              styles.chip,
+                              jumlah === String(n) && styles.chipActive,
                             ]}
                           >
-                            {n}
-                            {n === JUMLAH_SEMESTER ? " (1 semester)" : ""}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      value={jumlah}
-                      onChangeText={setJumlah}
-                      placeholder={`2 - ${MAKS_PERTEMUAN}`}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                    />
-                    {pertemuanTerakhir ? (
-                      <Text style={styles.hint}>
-                        Pertemuan terakhir:{" "}
-                        {formatTanggalPanjang(pertemuanTerakhir)}
-                      </Text>
-                    ) : null}
-                  </>
-                ) : null}
-              </>
-            ) : null}
+                            <Text
+                              style={[
+                                styles.chipText,
+                                jumlah === String(n) && styles.chipTextActive,
+                              ]}
+                            >
+                              {n}
+                              {n === JUMLAH_SEMESTER ? " (1 semester)" : ""}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                      <TextInput
+                        style={styles.input}
+                        value={jumlah}
+                        onChangeText={setJumlah}
+                        placeholder={`2 - ${MAKS_PERTEMUAN}`}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                      />
+                      {pertemuanTerakhir ? (
+                        <Text style={styles.hint}>
+                          Pertemuan terakhir:{" "}
+                          {formatTanggalPanjang(pertemuanTerakhir)}
+                        </Text>
+                      ) : null}
+                    </>
+                  ) : null}
+                </>
+              ) : null}
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+              {error ? <Text style={styles.error}>{error}</Text> : null}
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={submit}
-              disabled={memproses}
-              style={({ pressed }) => [
-                styles.submit,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.submitText}>
-                {memproses
-                  ? "Menyimpan..."
-                  : berulang && jumlahValid
-                    ? `Simpan ${jumlahPertemuan} pertemuan`
-                    : "Simpan"}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onBatal}
-              disabled={memproses}
-              style={({ pressed }) => [
-                styles.cancel,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.cancelText}>Batal</Text>
-            </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={submit}
+                disabled={memproses}
+                style={({ pressed }) => [
+                  styles.submit,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.submitText}>
+                  {memproses
+                    ? "Menyimpan..."
+                    : berulang && jumlahValid
+                      ? `Simpan ${jumlahPertemuan} pertemuan`
+                      : "Simpan"}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={onBatal}
+                disabled={memproses}
+                style={({ pressed }) => [
+                  styles.cancel,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.cancelText}>Batal</Text>
+              </Pressable>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -430,6 +484,49 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 12 },
   col: { flex: 1 },
   hint: { color: warna.teksRedup, fontSize: 14, lineHeight: 22, marginTop: 8 },
+  dropdownWrap: { marginTop: 8 },
+  dropdownTrigger: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    borderWidth: 1,
+    borderColor: warna.garisKuat,
+    backgroundColor: warna.inputLatar,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  dropdownTriggerActive: {
+    borderColor: warna.utama,
+  },
+  dropdownValue: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "600",
+    color: warna.teks,
+  },
+  dropdownPlaceholder: { flex: 1, fontSize: 15, color: warna.placeholder },
+  dropdownArrow: { color: warna.utama, fontSize: 14 },
+  dropdownList: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: warna.garis,
+    borderRadius: 12,
+    backgroundColor: warna.latar,
+    padding: 6,
+    gap: 4,
+  },
+  dropdownItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  dropdownItemActive: {
+    backgroundColor: warna.utama,
+  },
+  dropdownItemText: { color: warna.teks, fontSize: 14, fontWeight: "600" },
+  dropdownItemTextActive: { color: warna.utamaTeks, fontWeight: "700" },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
   chip: {
     borderWidth: 1,

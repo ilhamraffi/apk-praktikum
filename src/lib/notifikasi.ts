@@ -16,6 +16,7 @@ import {
   serverTimestamp,
   setDoc,
 } from "@react-native-firebase/firestore";
+import { ambilUrlBackend, panggilBackend } from "./backend";
 import { auth, db } from "./firebase";
 
 const messaging = getMessaging();
@@ -115,4 +116,24 @@ export function dengarkanNotifikasi(
     berhentiTerima();
     berhentiBuka();
   };
+}
+
+export type PayloadNotifikasiKegiatan =
+  | { jenis: "sesi_dibuka"; sessionId: string }
+  | { jenis: "jadwal_berubah"; sessionId: string }
+  | { jenis: "izin_diputuskan"; izinId: string };
+
+/**
+ * Memicu pengiriman push notification kegiatan lewat backend Vercel (`/api/notifikasi/kirim`).
+ * Bersifat best-effort (tidak menggagalkan operasi Firestore bila backend belum dikonfigurasi/offline).
+ */
+export async function kirimNotifikasiKegiatan(
+  payload: PayloadNotifikasiKegiatan,
+): Promise<void> {
+  if (!ambilUrlBackend()) return;
+  try {
+    await panggilBackend("/api/notifikasi/kirim", payload);
+  } catch {
+    // Abaikan kegagalan jaringan notifikasi agar alur utama asisten tetap sukses
+  }
 }

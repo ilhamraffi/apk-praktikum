@@ -284,7 +284,7 @@ export function BagianPresensiLokasi({
         visible={formTerbuka}
         pesanNonaktif={evaluasi.pesanNonaktif}
         onClose={() => setFormTerbuka(false)}
-        onSubmit={async (catatan) => {
+        onSubmit={async (catatan, kodePresensiInput) => {
           if (!sesi.id) throw new Error("Identitas sesi tidak valid.");
           if (!evaluasi.bisaPresensi || !lokasi.koordinat) {
             throw new Error(evaluasi.pesanNonaktif ?? "Lokasi perangkat belum siap untuk presensi.");
@@ -297,7 +297,7 @@ export function BagianPresensiLokasi({
             uid,
             sesiId: sesi.id,
             catatan,
-            ...(sesi.kodePresensi ? { kodePresensi: sesi.kodePresensi } : {}),
+            ...(kodePresensiInput ? { kodePresensi: kodePresensiInput } : {}),
             koordinat: {
               latitude: lokasi.koordinat.latitude,
               longitude: lokasi.koordinat.longitude,

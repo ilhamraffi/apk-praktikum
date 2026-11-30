@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FormSesi } from "../../components/asisten/FormSesi";
 import { KartuJadwal } from "../../components/asisten/KartuJadwal";
+import { DropdownFilterWaktu } from "../../components/shared/DropdownFilterWaktu";
 import { HeaderBeranda } from "../../components/shared/HeaderBeranda";
 import { KartuStatistik } from "../../components/shared/KartuStatistik";
 import { PeringatanNotifikasi } from "../../components/shared/PeringatanPerangkat";
@@ -26,7 +27,11 @@ import { useDaftarKelas } from "../../hooks/useKelas";
 import { useDaftarLab } from "../../hooks/useLab";
 import { buatSesi, useDaftarSesi } from "../../hooks/useSesi";
 import { radius, warna } from "../../theme";
-import { filterSesiMingguIni, ringkasSesi } from "../../utils/ringkasanSesi";
+import {
+  filterSesiBerdasarkanWaktu,
+  ringkasSesi,
+  type FilterWaktu,
+} from "../../utils/ringkasanSesi";
 
 export default function JadwalAsistenScreen() {
   const {
@@ -40,12 +45,16 @@ export default function JadwalAsistenScreen() {
   const { mapKelas } = useDaftarKelas();
   const { mapLab } = useDaftarLab();
   const [formTerbuka, setFormTerbuka] = useState(false);
+  const [filterWaktu, setFilterWaktu] = useState<FilterWaktu>("minggu");
 
   const sekarang = useMemo(() => new Date(), []);
-  const sesiMingguIni = useMemo(
-    () => filterSesiMingguIni(sesi, sekarang),
-    [sesi, sekarang],
-  );
+  const sesiTampil = useMemo(() => {
+    const hasil = filterSesiBerdasarkanWaktu(sesi, filterWaktu, sekarang);
+    // Pastikan sesi yang sedang DIBUKA selalu tampil di atas
+    const dibuka = sesi.filter((s) => s.status === "DIBUKA");
+    const idsDibuka = new Set(dibuka.map((s) => s.id));
+    return [...dibuka, ...hasil.filter((s) => !idsDibuka.has(s.id))];
+  }, [filterWaktu, sekarang, sesi]);
 
   if (loadingAuth) {
     return (
@@ -82,7 +91,7 @@ export default function JadwalAsistenScreen() {
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <FlatList
-        data={sesiMingguIni}
+        data={sesiTampil}
         keyExtractor={(item, index) => item.id || `sesi-${index}`}
         renderItem={({ item }) => (
           <KartuJadwal sesi={item} kelasLabel={labelKelas(item.classId)} />
@@ -123,7 +132,7 @@ export default function JadwalAsistenScreen() {
 
             <View style={styles.seksi}>
               <Text accessibilityRole="header" style={styles.seksiJudul}>
-                Jadwal minggu ini
+                Jadwal praktikum
               </Text>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -134,6 +143,8 @@ export default function JadwalAsistenScreen() {
                 <Text style={styles.tombolTambahTeks}>+ Tambah sesi</Text>
               </TouchableOpacity>
             </View>
+
+            <DropdownFilterWaktu nilai={filterWaktu} onUbah={setFilterWaktu} />
 
             {error ? <ErrorBanner message={error} /> : null}
           </View>

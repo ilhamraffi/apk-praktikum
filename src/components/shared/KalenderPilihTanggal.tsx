@@ -70,7 +70,7 @@ export function KalenderPilihTanggal({ value, onChange, placeholder = "Pilih tan
         <Text style={tampilan ? styles.teks : styles.placeholder}>
           {tampilan ?? placeholder}
         </Text>
-        <Text style={styles.ikon}>📅</Text>
+        <Text accessible={false} style={styles.ikon}>{terbuka ? "▴" : "▾"}</Text>
       </TouchableOpacity>
 
       {terbuka ? (

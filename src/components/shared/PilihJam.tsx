@@ -114,7 +114,7 @@ export function PilihJam({ value, onChange, placeholder = "Pilih jam" }: Props) 
         <Text style={value ? styles.teks : styles.placeholder}>
           {value || placeholder}
         </Text>
-        <Text style={styles.ikon}>🕒</Text>
+        <Text accessible={false} style={styles.ikon}>▾</Text>
       </TouchableOpacity>
 
       <Modal

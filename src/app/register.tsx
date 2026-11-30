@@ -1,7 +1,7 @@
 // src/app/register.tsx
 import { Link } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FormField } from "../components/shared/FormField";
 import { Loading } from "../components/shared/StatusLayar";
@@ -9,6 +9,8 @@ import { useAuth } from "../context/AuthContext";
 import { pesanError } from "../lib/errors";
 import { radius, warna } from "../theme";
 import { errEmail, errNim, errSandi, errWajib } from "../utils/validasiAkun";
+
+const logoBrand = require("../../assets/images/brand-logo.png");
 
 const SANDI_MINIMAL = 6;
 
@@ -56,7 +58,12 @@ export default function RegisterScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.brandRow}>
           <View style={styles.logo}>
-            <Text style={styles.logoText}>H</Text>
+            <Image
+              source={logoBrand}
+              accessibilityLabel="Logo HadirLab"
+              resizeMode="contain"
+              style={styles.logoImage}
+            />
           </View>
           <View>
             <Text style={styles.brand}>HadirLab</Text>
@@ -143,8 +150,9 @@ const styles = StyleSheet.create({
     backgroundColor: warna.permukaan,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  logoText: { color: warna.utama, fontSize: 24, fontWeight: "800" },
+  logoImage: { width: 40, height: 40 },
   brand: { color: warna.teks, fontSize: 28, fontWeight: "800" },
   tagline: { color: warna.teksRedup, fontSize: 13, marginTop: 2 },
   card: {

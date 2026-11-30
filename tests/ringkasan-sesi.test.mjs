@@ -42,3 +42,15 @@ test("ringkasan: sesi hari ini, dibuka, dan total", () => {
   assert.deepEqual({ ...r.ringkasSesi(daftar, sekarang) }, { hariIni: 2, dibuka: 2, total: 5 });
   assert.deepEqual({ ...r.ringkasSesi([], sekarang) }, { hariIni: 0, dibuka: 0, total: 0 });
 });
+
+test("urutkanSesi: sesi DIBUKA paling atas, lalu jadwal mendatang terdekat, lalu DITUTUP di bawah", () => {
+  const sekarangMs = new Date(2026, 10, 29, 10, 0).getTime();
+  const daftar = [
+    { id: "tutup-lama", status: "DITUTUP", mulai: new Date(2026, 10, 20, 8, 0), selesai: new Date(2026, 10, 20, 10, 0), namaPraktikum: "A", modul: "1" },
+    { id: "nanti-jauh", status: "BELUM_DIBUKA", mulai: new Date(2026, 11, 5, 8, 0), selesai: new Date(2026, 11, 5, 10, 0), namaPraktikum: "B", modul: "2" },
+    { id: "nanti-dekat", status: "BELUM_DIBUKA", mulai: new Date(2026, 10, 29, 13, 0), selesai: new Date(2026, 10, 29, 15, 0), namaPraktikum: "C", modul: "3" },
+    { id: "sedang-buka", status: "DIBUKA", mulai: new Date(2026, 10, 29, 9, 0), selesai: new Date(2026, 10, 29, 11, 0), namaPraktikum: "D", modul: "4" },
+  ];
+  const hasil = [...daftar].sort((a, b) => waktuSesi.urutkanSesi(a, b, sekarangMs)).map((s) => s.id);
+  assert.deepEqual(hasil, ["sedang-buka", "nanti-dekat", "nanti-jauh", "tutup-lama"]);
+});
