@@ -1,5 +1,6 @@
 // src/app/pilih-peran.tsx
 import { router } from "expo-router";
+import type { Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,8 +12,9 @@ import type { Role } from "../types";
 export default function PilihPeranScreen() {
   const { user, role, loading, pilihPeran } = useAuth();
   const bisaAsisten = user?.role === "ASISTEN";
+  const bisaAslab = user?.role === "ASLAB";
   const [pilihan, setPilihan] = useState<Role>(
-    role ?? (bisaAsisten ? "ASISTEN" : "PRAKTIKAN"),
+    role ?? (bisaAslab ? "ASLAB" : bisaAsisten ? "ASISTEN" : "PRAKTIKAN"),
   );
   const [pesan, setPesan] = useState("");
 
@@ -22,12 +24,16 @@ export default function PilihPeranScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace(role === "ASISTEN" ? "/asisten" : "/praktikan");
+      router.replace((role === "ASLAB" ? "/aslab" : role === "ASISTEN" ? "/asisten" : "/praktikan") as Href);
     }
   };
 
   const pilihKartu = (target: Role) => {
     setPesan("");
+    if (target === "ASLAB" && !bisaAslab) {
+      setPesan("Akun kampus Anda tidak memiliki akses ruang Aslab.");
+      return;
+    }
     if (target === "ASISTEN" && !bisaAsisten) {
       setPesan("Akun kampus Anda terdaftar sebagai Praktikan dan tidak memiliki akses ruang Asisten.");
       return;
@@ -36,12 +42,16 @@ export default function PilihPeranScreen() {
   };
 
   const lanjut = () => {
+    if (pilihan === "ASLAB" && !bisaAslab) {
+      setPesan("Akun kampus Anda tidak memiliki akses Aslab.");
+      return;
+    }
     if (pilihan === "ASISTEN" && !bisaAsisten) {
       setPesan("Akun kampus Anda hanya memiliki akses sebagai Praktikan.");
       return;
     }
     pilihPeran(pilihan);
-    router.replace(pilihan === "ASISTEN" ? "/asisten" : "/praktikan");
+    router.replace((pilihan === "ASLAB" ? "/aslab" : pilihan === "ASISTEN" ? "/asisten" : "/praktikan") as Href);
   };
 
   return (
@@ -59,12 +69,37 @@ export default function PilihPeranScreen() {
           <Text accessibilityRole="header" style={styles.topTitle}>Pilih peran</Text>
         </View>
 
-        <Text style={styles.headline}>Satu akun,{"\n"}dua ruang berkarya.</Text>
+        <Text style={styles.headline}>Satu akun,{"\n"}tiga ruang berkarya.</Text>
         <Text style={styles.subheadline}>
           Pilih peran untuk melanjutkan. Anda dapat berganti peran melalui menu Profil.
         </Text>
 
         <View style={styles.cardList}>
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityState={{ selected: pilihan === "ASLAB", disabled: !bisaAslab }}
+            onPress={() => pilihKartu("ASLAB")}
+            style={[
+              styles.roleCard,
+              pilihan === "ASLAB" && styles.roleCardActive,
+              !bisaAslab && styles.roleCardDisabled,
+            ]}
+          >
+            <View style={styles.roleHeader}>
+              <View style={styles.iconBox}>
+                <View style={styles.iconPersonHead} />
+                <View style={styles.iconPersonBody} />
+              </View>
+              <Text style={styles.roleTitle}>Aslab</Text>
+              <View style={[styles.radioOuter, pilihan === "ASLAB" && styles.radioOuterActive]}>
+                {pilihan === "ASLAB" ? <View style={styles.radioInner} /> : null}
+              </View>
+            </View>
+            <Text style={styles.roleDesc}>
+              Kelola laboratorium, kebijakan presensi, distribusi praktikan dan asprak, serta dashboard keuangan.
+            </Text>
+          </Pressable>
+
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ selected: pilihan === "ASISTEN", disabled: !bisaAsisten }}
@@ -123,7 +158,11 @@ export default function PilihPeranScreen() {
           style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
         >
           <Text style={styles.primaryButtonText}>
-            {pilihan === "ASISTEN" ? "Lanjut sebagai Asisten" : "Lanjut sebagai Praktikan"}
+            {pilihan === "ASLAB"
+              ? "Lanjut sebagai Aslab"
+              : pilihan === "ASISTEN"
+                ? "Lanjut sebagai Asisten"
+                : "Lanjut sebagai Praktikan"}
           </Text>
         </Pressable>
 

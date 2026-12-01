@@ -27,9 +27,15 @@ export const RADIUS_MAKS_METER = 250;
 export interface InputLab {
   nama: string;
   gedung: string;
+  mataKuliah?: string;
   latitude: number;
   longitude: number;
   radiusMeter: number;
+  gracePeriodMenit?: number;
+  nominalDenda?: number;
+  aslabUids?: string[];
+  asprakUids?: string[];
+  praktikanUids?: string[];
 }
 
 /** Daftar laboratorium real-time, terurut nama. */
@@ -71,9 +77,15 @@ function sanitasiInput(input: InputLab) {
   return {
     nama: input.nama.trim(),
     gedung: input.gedung.trim(),
+    mataKuliah: input.mataKuliah?.trim() ?? "",
     latitude: input.latitude,
     longitude: input.longitude,
     radiusMeter: input.radiusMeter,
+    gracePeriodMenit: input.gracePeriodMenit ?? 15,
+    nominalDenda: input.nominalDenda ?? 5000,
+    aslabUids: input.aslabUids ?? [],
+    asprakUids: input.asprakUids ?? [],
+    praktikanUids: input.praktikanUids ?? [],
   };
 }
 
@@ -90,7 +102,14 @@ export async function buatLab(input: InputLab): Promise<string> {
 export async function perbaruiLab(id: string, input: InputLab): Promise<void> {
   const data = sanitasiInput(input);
   await updateDoc(doc(db, "labs", id), {
-    ...data,
+    nama: data.nama,
+    gedung: data.gedung,
+    mataKuliah: data.mataKuliah,
+    latitude: data.latitude,
+    longitude: data.longitude,
+    radiusMeter: data.radiusMeter,
+    gracePeriodMenit: data.gracePeriodMenit,
+    nominalDenda: data.nominalDenda,
     diubahPada: serverTimestamp(),
   });
 }

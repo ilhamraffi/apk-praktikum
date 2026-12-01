@@ -29,7 +29,6 @@ export default function AsistenLayout() {
       <Tabs.Screen name="izin" />
       <Tabs.Screen name="profil" />
       <Tabs.Screen name="[sesiId]" />
-      <Tabs.Screen name="lab" />
     </Tabs>
   );
 }

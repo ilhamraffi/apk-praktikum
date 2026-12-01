@@ -29,7 +29,13 @@ export function LayarProfil() {
   } = useAuth();
   if (!user) return null;
 
-  const peran = (role ?? user.role) === "ASISTEN" ? "Asisten" : "Praktikan";
+  const roleAktif = role ?? user.role;
+  const peran =
+    roleAktif === "ASLAB"
+      ? "Aslab"
+      : roleAktif === "ASISTEN"
+        ? "Asisten"
+        : "Praktikan";
   const aktifRole = role ?? user.role;
   const inisial = user.nama?.trim().charAt(0).toUpperCase() || "?";
 

@@ -1,6 +1,6 @@
 // src/components/praktikan/KartuTagihan.tsx
 // Komponen kartu tagihan denda (SRS-22) dan riwayat pembayaran (SRS-23) untuk praktikan.
-import { Link } from "expo-router";
+import { router, type Href } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { formatRupiah } from "../../lib/denda";
 import { radius, warna } from "../../theme";
@@ -98,18 +98,14 @@ export function KartuTagihanDenda({
 
       <View style={styles.actions}>
         {punyaId ? (
-          <Link
-            href={{ pathname: "/praktikan/denda/[fineId]", params: { fineId: tagihan.id! } }}
-            asChild
+          <TouchableOpacity
+            accessibilityRole="link"
+            activeOpacity={0.85}
+            onPress={() => router.push(`/praktikan/denda/${tagihan.id}` as Href)}
+            style={styles.secondaryButton}
           >
-            <TouchableOpacity
-              accessibilityRole="link"
-              activeOpacity={0.85}
-              style={styles.secondaryButton}
-            >
-              <Text style={styles.secondaryButtonText}>Rincian</Text>
-            </TouchableOpacity>
-          </Link>
+            <Text style={styles.secondaryButtonText}>Rincian</Text>
+          </TouchableOpacity>
         ) : null}
 
         {info.bisaBayar && onBayar ? (
@@ -202,18 +198,14 @@ export function KartuRiwayatPembayaran({
 
       {tampilTautanTagihan && transaksi.fineId ? (
         <View style={styles.actions}>
-          <Link
-            href={{ pathname: "/praktikan/denda/[fineId]", params: { fineId: transaksi.fineId } }}
-            asChild
+          <TouchableOpacity
+            accessibilityRole="link"
+            activeOpacity={0.85}
+            onPress={() => router.push(`/praktikan/denda/${transaksi.fineId}` as Href)}
+            style={styles.secondaryButton}
           >
-            <TouchableOpacity
-              accessibilityRole="link"
-              activeOpacity={0.85}
-              style={styles.secondaryButton}
-            >
-              <Text style={styles.secondaryButtonText}>Lihat tagihan</Text>
-            </TouchableOpacity>
-          </Link>
+            <Text style={styles.secondaryButtonText}>Lihat tagihan</Text>
+          </TouchableOpacity>
         </View>
       ) : null}
     </View>

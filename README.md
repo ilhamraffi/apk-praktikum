@@ -7,7 +7,20 @@
 | Sprint 1 | UI saja: data dummy lokal, state React | Selesai (arsip di bagian bawah) |
 | Sprint 2 | Data dinamis: Firebase Auth + Cloud Firestore + klasifikasi izin oleh AI | Selesai (arsip di bagian bawah) |
 | Sprint 3 | Location-Based Attendance, Maps, and Push Notification | Selesai (arsip di bagian bawah) |
-| **Sprint 4** | **Manajemen Lab (Aslab), Sistem Denda Keterlambatan, Midtrans Sandbox, dan Finalisasi UI** | **Berjalan** |
+| **Sprint 4** | **Manajemen Lab (Aslab), Sistem Denda Keterlambatan, Midtrans Sandbox, dan Finalisasi UI** | **Sebagian selesai — fondasi/backend dan layar pembayaran selesai; fitur ASLAB/bulk/dashboard ditambahkan, masih perlu QA perangkat nyata** |
+
+## Status Implementasi Sprint 4
+
+| SRS | Ruang lingkup | Status |
+|---|---|---|
+| SRS-17 | Peran ASLAB dan pembatasan ASISTEN | Diimplementasikan pada role, pemilih peran, route guard, profil, dan Security Rules |
+| SRS-18 | Manajemen lab, 3 bulk insert, template, dan perpindahan | UI dan helper tersedia; perlu uji data nyata serta uji duplikasi pada Firestore |
+| SRS-19 | Dashboard keberlangsungan lab dan keuangan | Dashboard real-time dengan filter hari/minggu/bulan tersedia |
+| SRS-20 | Ruang sesi terfokus Asprak | Ruang Asisten tetap terfokus pada kelas/sesi miliknya; halaman kelola lab dipindahkan ke ASLAB |
+| SRS-21 | Grace period dan denda otomatis | Perhitungan, fine idempoten, excused absence, dan backend tersedia |
+| SRS-22 | Midtrans Sandbox | Endpoint transaksi, webhook, halaman denda/detail, dan riwayat tersedia |
+| SRS-23 | Notifikasi dan riwayat pembayaran | Listener real-time, rute notifikasi, dan riwayat tersedia; perlu uji perangkat nyata |
+| SRS-24 | UI, keamanan, dan integrasi akhir | Security Rules dan UI per role tersedia; belum dinyatakan selesai sebelum QA APK nyata |
 
 # Konfigurasi Setup Project
 Anggota :

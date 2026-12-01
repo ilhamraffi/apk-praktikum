@@ -116,20 +116,6 @@ export default function JadwalAsistenScreen() {
               />
             ) : null}
 
-            <View style={styles.aksiBaris}>
-              <Link href="/asisten/lab" asChild>
-                <TouchableOpacity
-                  accessibilityRole="link"
-                  activeOpacity={0.85}
-                  style={styles.tombolLab}
-                >
-                  <Text numberOfLines={1} style={styles.tombolLabTeks}>
-                    Atur lab
-                  </Text>
-                </TouchableOpacity>
-              </Link>
-            </View>
-
             <View style={styles.seksi}>
               <Text accessibilityRole="header" style={styles.seksiJudul}>
                 Jadwal praktikum

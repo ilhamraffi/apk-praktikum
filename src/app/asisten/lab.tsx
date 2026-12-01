@@ -18,7 +18,7 @@ import {
   ErrorBanner,
   Loading,
 } from "../../components/shared/StatusLayar";
-import { useWajibAsisten } from "../../hooks/useWajibAsisten";
+import { useAuth } from "../../context/AuthContext";
 import {
   buatLab,
   hapusLab,
@@ -41,7 +41,8 @@ function formatRadius(nilai: number | null | undefined): string {
 }
 
 export default function KelolaLabScreen() {
-  const { loading: loadingAuth, boleh } = useWajibAsisten();
+  const { loading: loadingAuth, role } = useAuth();
+  const boleh = role === "ASLAB";
   const { lab, loading, error } = useDaftarLab();
 
   const [formTerbuka, setFormTerbuka] = useState(false);
@@ -63,7 +64,7 @@ export default function KelolaLabScreen() {
         <View style={styles.denied}>
           <Text style={styles.deniedTitle}>Akses ditolak</Text>
           <Text style={styles.deniedText}>
-            Halaman ini hanya untuk asisten.
+            Halaman ini hanya untuk Aslab.
           </Text>
           <Link href="/" asChild>
             <TouchableOpacity style={styles.deniedBtn}>

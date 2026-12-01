@@ -57,6 +57,13 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
   const [latitude, setLatitude] = useState(teksAngka(awal?.latitude));
   const [longitude, setLongitude] = useState(teksAngka(awal?.longitude));
   const [radius, setRadius] = useState(teksAngka(awal?.radiusMeter));
+  const [mataKuliah, setMataKuliah] = useState(awal?.mataKuliah ?? "");
+  const [gracePeriod, setGracePeriod] = useState(
+    teksAngka(awal?.gracePeriodMenit ?? 15),
+  );
+  const [nominalDenda, setNominalDenda] = useState(
+    teksAngka(awal?.nominalDenda ?? 5000),
+  );
   const [memproses, setMemproses] = useState(false);
   const [error, setError] = useState("");
   const [statusLokasi, setStatusLokasi] = useState<StatusLokasiForm>("idle");
@@ -127,6 +134,16 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
       );
       return;
     }
+    const grace = parseAngka(gracePeriod);
+    const denda = parseAngka(nominalDenda);
+    if (grace == null || grace < 0 || grace > 180) {
+      setError("Grace period harus antara 0 dan 180 menit.");
+      return;
+    }
+    if (denda == null || denda < 0 || denda > 1000000) {
+      setError("Nominal denda harus antara Rp0 dan Rp1.000.000.");
+      return;
+    }
 
     setMemproses(true);
     try {
@@ -136,6 +153,9 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
         latitude: lat,
         longitude: lng,
         radiusMeter: rad,
+        mataKuliah: mataKuliah.trim(),
+        gracePeriodMenit: grace,
+        nominalDenda: denda,
       });
       onBatal();
     } catch (e) {
@@ -186,6 +206,38 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
               placeholder="Contoh: Gedung E lantai 3"
               maxLength={160}
             />
+
+            <Text style={styles.label}>Mata kuliah (opsional)</Text>
+            <TextInput
+              style={styles.input}
+              value={mataKuliah}
+              onChangeText={setMataKuliah}
+              placeholder="Contoh: Pemrograman Web"
+              maxLength={120}
+            />
+
+            <View style={styles.row}>
+              <View style={styles.col}>
+                <Text style={styles.label}>Grace period (menit)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={gracePeriod}
+                  onChangeText={setGracePeriod}
+                  keyboardType="number-pad"
+                  placeholder="15"
+                />
+              </View>
+              <View style={styles.col}>
+                <Text style={styles.label}>Nominal denda (Rp)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={nominalDenda}
+                  onChangeText={setNominalDenda}
+                  keyboardType="number-pad"
+                  placeholder="5000"
+                />
+              </View>
+            </View>
 
             <View style={styles.row}>
               <View style={styles.col}>
