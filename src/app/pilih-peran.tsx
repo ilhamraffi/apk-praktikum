@@ -11,8 +11,9 @@ import type { Role } from "../types";
 export default function PilihPeranScreen() {
   const { user, role, loading, pilihPeran } = useAuth();
   const bisaAsisten = user?.role === "ASISTEN";
+  const bisaAslab = user?.role === "ASLAB";
   const [pilihan, setPilihan] = useState<Role>(
-    role ?? (bisaAsisten ? "ASISTEN" : "PRAKTIKAN"),
+    role ?? (bisaAslab ? "ASLAB" : bisaAsisten ? "ASISTEN" : "PRAKTIKAN"),
   );
   const [pesan, setPesan] = useState("");
 
@@ -22,26 +23,36 @@ export default function PilihPeranScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace(role === "ASISTEN" ? "/asisten" : "/praktikan");
+      const ruteAwal = role === "ASLAB" ? "/aslab" : role === "ASISTEN" ? "/asisten" : "/praktikan";
+      router.replace(ruteAwal);
     }
   };
 
   const pilihKartu = (target: Role) => {
     setPesan("");
-    if (target === "ASISTEN" && !bisaAsisten) {
+    if (target === "ASISTEN" && !bisaAsisten && !bisaAslab) {
       setPesan("Akun kampus Anda terdaftar sebagai Praktikan dan tidak memiliki akses ruang Asisten.");
+      return;
+    }
+    if (target === "ASLAB" && !bisaAslab) {
+      setPesan("Akun Anda tidak memiliki akses sebagai Asisten Laboratorium (Aslab).");
       return;
     }
     setPilihan(target);
   };
 
   const lanjut = () => {
-    if (pilihan === "ASISTEN" && !bisaAsisten) {
+    if (pilihan === "ASLAB" && !bisaAslab) {
+      setPesan("Akun Anda tidak memiliki akses sebagai Aslab.");
+      return;
+    }
+    if (pilihan === "ASISTEN" && !bisaAsisten && !bisaAslab) {
       setPesan("Akun kampus Anda hanya memiliki akses sebagai Praktikan.");
       return;
     }
     pilihPeran(pilihan);
-    router.replace(pilihan === "ASISTEN" ? "/asisten" : "/praktikan");
+    const rute = pilihan === "ASLAB" ? "/aslab" : pilihan === "ASISTEN" ? "/asisten" : "/praktikan";
+    router.replace(rute);
   };
 
   return (
@@ -65,6 +76,31 @@ export default function PilihPeranScreen() {
         </Text>
 
         <View style={styles.cardList}>
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityState={{ selected: pilihan === "ASLAB", disabled: !bisaAslab }}
+            onPress={() => pilihKartu("ASLAB")}
+            style={[
+              styles.roleCard,
+              pilihan === "ASLAB" && styles.roleCardActive,
+              !bisaAslab && styles.roleCardDisabled,
+            ]}
+          >
+            <View style={styles.roleHeader}>
+              <View style={styles.iconBox}>
+                <View style={styles.iconAslabTop} />
+                <View style={styles.iconAslabBody} />
+              </View>
+              <Text style={styles.roleTitle}>Asisten Lab (Admin)</Text>
+              <View style={[styles.radioOuter, pilihan === "ASLAB" && styles.radioOuterActive]}>
+                {pilihan === "ASLAB" ? <View style={styles.radioInner} /> : null}
+              </View>
+            </View>
+            <Text style={styles.roleDesc}>
+              Kelola laboratorium, distribusi praktikan/asprak, denda, dan dashboard keuangan.
+            </Text>
+          </Pressable>
+
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ selected: pilihan === "ASISTEN", disabled: !bisaAsisten }}
@@ -123,7 +159,11 @@ export default function PilihPeranScreen() {
           style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
         >
           <Text style={styles.primaryButtonText}>
-            {pilihan === "ASISTEN" ? "Lanjut sebagai Asisten" : "Lanjut sebagai Praktikan"}
+            {pilihan === "ASLAB"
+              ? "Lanjut sebagai Aslab"
+              : pilihan === "ASISTEN"
+              ? "Lanjut sebagai Asisten"
+              : "Lanjut sebagai Praktikan"}
           </Text>
         </Pressable>
 
@@ -217,6 +257,23 @@ const styles = StyleSheet.create({
     borderColor: warna.utama,
     borderTopLeftRadius: 8,
     borderTopRightRadius: 8,
+  },
+  iconAslabTop: {
+    width: 14,
+    height: 10,
+    borderWidth: 2,
+    borderColor: warna.utama,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+  },
+  iconAslabBody: {
+    width: 18,
+    height: 8,
+    borderWidth: 2,
+    borderColor: warna.utama,
+    borderRadius: 2,
+    marginTop: -2,
   },
   iconCapTop: {
     width: 14,
