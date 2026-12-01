@@ -7,6 +7,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { ambilDb, verifikasiBearerToken } from "../../lib/firebaseAdmin";
 import { isNumber } from "../../lib/keterlambatan";
 import {
+  ambilUrlFinishPembayaran,
+  batalkanTransaksiMidtrans,
   buatOrderIdMidtrans,
   buatTransaksiSnapMidtrans,
 } from "../../lib/midtrans";
@@ -32,9 +34,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const db = ambilDb();
     const fineRef = db.doc(`fines/${fineId}`);
-    const [fineSnap, userSnap] = await Promise.all([
+    const [fineSnap, userSnap, paymentsSamaSnap] = await Promise.all([
       fineRef.get(),
       db.doc(`users/${uid}`).get(),
+      db.collection("payments").where("fineId", "==", fineId).get(),
     ]);
 
     if (!fineSnap.exists) {
@@ -79,9 +82,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         nama: typeof user.nama === "string" && user.nama ? user.nama : "Praktikan",
         email: typeof user.email === "string" ? user.email : decoded.email,
       },
+      finishUrl: ambilUrlFinishPembayaran(req.headers),
     });
 
+    const docsPendingLama = paymentsSamaSnap.docs.filter(
+      (docSnap) => docSnap.id !== orderId && docSnap.data()?.status === "pending",
+    );
+
     const batch = db.batch();
+    for (const docSnap of docsPendingLama) {
+      batch.update(docSnap.ref, {
+        status: "failed",
+        midtransStatus: "cancel",
+        diperbaruiPada: FieldValue.serverTimestamp(),
+      });
+    }
     batch.set(db.doc(`payments/${orderId}`), {
       orderId,
       fineId,
@@ -106,6 +121,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       diperbaruiPada: FieldValue.serverTimestamp(),
     });
     await batch.commit();
+
+    if (docsPendingLama.length > 0) {
+      await Promise.allSettled(
+        docsPendingLama.map((docSnap) => batalkanTransaksiMidtrans(docSnap.id)),
+      );
+    }
 
     return res.status(200).json({
       orderId,
