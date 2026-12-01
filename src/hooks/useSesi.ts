@@ -482,18 +482,23 @@ export async function bukaSesi(
   }
 
   const kodeBaru = buatKodePresensiAcak(6);
+  const sekarang = new Date();
   const selesaiDate = keDate(sesiData.selesai);
   const sudahLewatJamSelesai =
-    selesaiDate != null && Date.now() >= selesaiDate.getTime();
+    selesaiDate != null && sekarang.getTime() >= selesaiDate.getTime();
   const batasOtomatisTutup = sudahLewatJamSelesai
-    ? new Date(Date.now() + DURASI_BUKA_ULANG_MS)
+    ? new Date(sekarang.getTime() + DURASI_BUKA_ULANG_MS)
     : null;
+  // Simpan waktu pertama kali asisten menekan Buka Sesi sebagai acuan grace period
+  // (tidak menimpa bila sesi sedang dibuka kembali untuk susulan).
+  const dibukaPada = keDate(sesiData.dibukaPada) ?? sekarang;
 
   try {
     await updateDoc(sesiRef, {
       status: "DIBUKA",
+      dibukaPada,
       kodePresensi: kodeBaru,
-      kodeDibuatPada: new Date(),
+      kodeDibuatPada: sekarang,
       batasOtomatisTutup,
     });
   } catch {

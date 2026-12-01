@@ -79,6 +79,7 @@ export interface Sesi {
   ruangan: string;              // keterangan tampilan (diisi nama laboratorium)
   labId?: string;               // rujukan `labs/{labId}` untuk validasi lokasi
   status: SessionStatus;
+  dibukaPada?: Timestamp | null; // waktu pertama kali asisten menekan tombol Buka Sesi (acuan grace period)
   kodePresensi?: string | null; // kode acak ruangan saat sesi DIBUKA
   kodeDibuatPada?: Timestamp | null; // waktu kode presensi terakhir dibuat (untuk rotasi otomatis)
   batasOtomatisTutup?: Timestamp | null; // batas perpanjangan saat sesi dibuka kembali setelah jam selesai

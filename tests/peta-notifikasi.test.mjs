@@ -120,6 +120,22 @@ test("SRS-14: ambilRuteNotifikasi memvalidasi payload route dari Cloud Functions
     aktivitas.ambilRuteNotifikasi({ data: { route: "/peta" } }),
     "/peta",
   );
+  assert.equal(
+    aktivitas.ambilRuteNotifikasi({ data: { route: "/praktikan/denda" } }),
+    "/praktikan/denda",
+  );
+  assert.equal(
+    aktivitas.ambilRuteNotifikasi({ data: { route: "/praktikan/denda/sesi-1_uid-a" } }),
+    "/praktikan/denda/sesi-1_uid-a",
+  );
+  assert.equal(
+    aktivitas.ambilRuteNotifikasi({ data: { route: "/praktikan/pembayaran" } }),
+    "/praktikan/pembayaran",
+  );
+  assert.equal(
+    aktivitas.ambilRuteNotifikasi({ data: { route: "/aslab" } }),
+    "/aslab",
+  );
   for (const tidakValid of [
     null,
     undefined,

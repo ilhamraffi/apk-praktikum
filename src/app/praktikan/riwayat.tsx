@@ -57,7 +57,6 @@ export default function RiwayatPraktikanScreen() {
               <Text accessibilityRole="header" style={styles.topTitle}>Riwayat presensi</Text>
             </View>
             <Text style={styles.title}>Riwayat kehadiran</Text>
-            <Text style={styles.subtitle}>Kehadiranmu pada sesi kelas yang saat ini kamu ikuti.</Text>
             <View style={styles.statRow}>
               <View style={styles.statCard}>
                 <Text style={styles.statNumber}>{jumlahHadir}</Text>

@@ -28,10 +28,15 @@ function RouteGuard() {
 
   const bukaRuteNotifikasi = useCallback(
     (target: string) => {
-      if (target.startsWith("/praktikan") && role !== "PRAKTIKAN") {
-        pilihPeran("PRAKTIKAN");
-      } else if (target.startsWith("/asisten") && role !== "ASISTEN" && user?.role === "ASISTEN") {
-        pilihPeran("ASISTEN");
+      if (target.startsWith("/aslab")) {
+        if (user?.role !== "ASLAB") return;
+        if (role !== "ASLAB") pilihPeran("ASLAB");
+      } else if (target.startsWith("/asisten")) {
+        if (user?.role !== "ASISTEN") return;
+        if (role !== "ASISTEN") pilihPeran("ASISTEN");
+      } else if (target.startsWith("/praktikan")) {
+        if (user?.role === "ASLAB") return;
+        if (role !== "PRAKTIKAN") pilihPeran("PRAKTIKAN");
       }
       router.push(target as Href);
     },
@@ -61,11 +66,15 @@ function RouteGuard() {
       return;
     }
     if (isRoleRoute || isSharedRoute) return;
-    if (user && role === "ASISTEN" && pathname.startsWith("/praktikan")) {
+    if (user && role === "ASLAB" && (pathname.startsWith("/asisten") || pathname.startsWith("/praktikan"))) {
+      router.replace("/aslab" as Href);
+      return;
+    }
+    if (user && role === "ASISTEN" && (pathname.startsWith("/aslab") || pathname.startsWith("/praktikan"))) {
       router.replace("/asisten");
       return;
     }
-    if (user && role === "PRAKTIKAN" && pathname.startsWith("/asisten")) {
+    if (user && role === "PRAKTIKAN" && (pathname.startsWith("/aslab") || pathname.startsWith("/asisten"))) {
       router.replace("/praktikan");
     }
   }, [

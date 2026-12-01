@@ -116,6 +116,7 @@ const RUTE_NOTIFIKASI_VALID = [
   /^\/asisten\/lab$/,
   /^\/asisten\/kelas$/,
   /^\/asisten$/,
+  /^\/aslab\/[A-Za-z0-9_-]+$/,
   /^\/aslab$/,
   /^\/peta$/,
 ];

@@ -3,7 +3,7 @@
 // Kanvas 24x24, gaya garis 2px.
 import { StyleSheet, View } from "react-native";
 
-export type NamaIkon = "beranda" | "kelas" | "izin" | "riwayat" | "peta" | "profil";
+export type NamaIkon = "beranda" | "kelas" | "izin" | "riwayat" | "denda" | "peta" | "profil";
 
 type IkonTabProps = { nama: NamaIkon; warna: string; ukuran?: number };
 
@@ -48,6 +48,14 @@ export function IkonTab({ nama, warna, ukuran = 24 }: IkonTabProps) {
           <View style={[styles.jam, garis]} />
           <View style={[styles.jarumTegak, isi]} />
           <View style={[styles.jarumMendatar, isi]} />
+        </>
+      ) : null}
+
+      {nama === "denda" ? (
+        <>
+          <View style={[styles.kartuBayar, garis]} />
+          <View style={[styles.pitaKartu, isi]} />
+          <View style={[styles.chipKartu, isi]} />
         </>
       ) : null}
 
@@ -146,6 +154,30 @@ const styles = StyleSheet.create({
   },
   jarumTegak: { position: "absolute", left: 11, top: 6, width: 2, height: 7, borderRadius: 1 },
   jarumMendatar: { position: "absolute", left: 11, top: 11, width: 5, height: 2, borderRadius: 1 },
+  kartuBayar: {
+    position: "absolute",
+    left: 2,
+    top: 5,
+    width: 20,
+    height: 14,
+    borderWidth: 2,
+    borderRadius: 4,
+  },
+  pitaKartu: {
+    position: "absolute",
+    left: 3,
+    top: 9,
+    width: 18,
+    height: 2,
+  },
+  chipKartu: {
+    position: "absolute",
+    left: 6,
+    top: 13.5,
+    width: 5,
+    height: 2,
+    borderRadius: 1,
+  },
   petaLipatKiri: {
     position: "absolute",
     left: 2,

@@ -712,7 +712,7 @@ function KanvasPetaInteraktif({
         </View>
       </View>
 
-      {/* Baris legenda & atribusi OpenStreetMap di bawah kanvas agar tidak tertutup tombol */}
+      {/* Baris legenda di bawah kanvas agar tidak tertutup tombol */}
       <View style={styles.mapFooterBar}>
         <View style={styles.legendInlineGroup}>
           <Text style={styles.dragHint}>Geser peta untuk menjelajah</Text>
@@ -733,7 +733,6 @@ function KanvasPetaInteraktif({
             </Text>
           </View>
         </View>
-        <Text style={styles.osmAttribution}>© OpenStreetMap</Text>
       </View>
     </View>
   );
