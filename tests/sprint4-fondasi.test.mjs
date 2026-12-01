@@ -124,6 +124,137 @@ test("verifikasiSignatureMidtrans menerima signature SHA-512 sah dan menolak pay
     midtrans.verifikasiSignatureMidtrans({ ...payload, signature_key: signature }, "KEY-LAIN"),
     false,
   );
+
+  // Mendukung sistem Multiple Server Keys Midtrans (Signature Secret Key terpisah dari Server Key).
+  const signatureSecretKey = "SB-Mid-signature-SECRET-999";
+  const signatureBaru = crypto
+    .createHash("sha512")
+    .update(`${payload.order_id}${payload.status_code}${payload.gross_amount}${signatureSecretKey}`)
+    .digest("hex");
+  assert.equal(
+    midtrans.verifikasiSignatureMidtrans(
+      { ...payload, signature_key: signatureBaru },
+      [signatureSecretKey, serverKey],
+    ),
+    true,
+  );
+  assert.equal(
+    midtrans.verifikasiSignatureMidtrans(
+      { ...payload, signature_key: signature },
+      [signatureSecretKey, serverKey],
+    ),
+    true,
+  );
+  assert.equal(
+    midtrans.verifikasiSignatureMidtrans(
+      { ...payload, signature_key: signatureBaru },
+      [serverKey],
+    ),
+    false,
+  );
+});
+
+test("ambilDaftarKunciSignatureMidtrans dan ambilUrlFinishPembayaran membaca env/header secara aman", () => {
+  const prevSig = process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+  const prevSigLama = process.env.MIDTRANS_SIGNATURE_SECRET_KEY_LAMA;
+  const prevServer = process.env.MIDTRANS_SERVER_KEY;
+  const prevFinish = process.env.MIDTRANS_FINISH_URL;
+  const prevBackend = process.env.BACKEND_PUBLIC_URL;
+  const prevVercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
+  try {
+    process.env.MIDTRANS_SIGNATURE_SECRET_KEY = "sig-baru";
+    process.env.MIDTRANS_SIGNATURE_SECRET_KEY_LAMA = "sig-lama";
+    process.env.MIDTRANS_SERVER_KEY = "server-key";
+    assert.deepEqual(midtrans.ambilDaftarKunciSignatureMidtrans(), [
+      "sig-baru",
+      "sig-lama",
+      "server-key",
+    ]);
+
+    delete process.env.MIDTRANS_FINISH_URL;
+    delete process.env.BACKEND_PUBLIC_URL;
+    delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    assert.equal(
+      midtrans.ambilUrlFinishPembayaran({ "x-forwarded-host": "hadirlab-backend.vercel.app" }),
+      "https://hadirlab-backend.vercel.app/api/pembayaran/selesai",
+    );
+    assert.equal(
+      midtrans.ambilUrlFinishPembayaran({ host: "localhost:3000" }),
+      undefined,
+    );
+
+    process.env.MIDTRANS_FINISH_URL = "https://hadirlab-backend.vercel.app/api/pembayaran/selesai";
+    assert.equal(
+      midtrans.ambilUrlFinishPembayaran({ host: "lain.example.org" }),
+      "https://hadirlab-backend.vercel.app/api/pembayaran/selesai",
+    );
+  } finally {
+    if (prevSig === undefined) delete process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+    else process.env.MIDTRANS_SIGNATURE_SECRET_KEY = prevSig;
+    if (prevSigLama === undefined) delete process.env.MIDTRANS_SIGNATURE_SECRET_KEY_LAMA;
+    else process.env.MIDTRANS_SIGNATURE_SECRET_KEY_LAMA = prevSigLama;
+    if (prevServer === undefined) delete process.env.MIDTRANS_SERVER_KEY;
+    else process.env.MIDTRANS_SERVER_KEY = prevServer;
+    if (prevFinish === undefined) delete process.env.MIDTRANS_FINISH_URL;
+    else process.env.MIDTRANS_FINISH_URL = prevFinish;
+    if (prevBackend === undefined) delete process.env.BACKEND_PUBLIC_URL;
+    else process.env.BACKEND_PUBLIC_URL = prevBackend;
+    if (prevVercel === undefined) delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    else process.env.VERCEL_PROJECT_PRODUCTION_URL = prevVercel;
+  }
+});
+
+test("buatTransaksiSnapMidtrans menyertakan callbacks.finish dan renderHalamanSelesaiPembayaran aman dari XSS", async () => {
+  const prevServer = process.env.MIDTRANS_SERVER_KEY;
+  const prevFetch = globalThis.fetch;
+  let capturedBody = null;
+
+  process.env.MIDTRANS_SERVER_KEY = "SB-Mid-server-TEST";
+  globalThis.fetch = async (_url, init) => {
+    capturedBody = JSON.parse(String(init?.body ?? "{}"));
+    return {
+      ok: true,
+      status: 201,
+      json: async () => ({
+        token: "snap-token-1",
+        redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-1",
+      }),
+    };
+  };
+
+  try {
+    const snap = await midtrans.buatTransaksiSnapMidtrans({
+      orderId: "HL-test-1",
+      grossAmount: 5000,
+      namaItem: "Denda Pemrograman Mobile",
+      customer: { nama: "Ganjar", email: "ganjar@gmail.com" },
+      finishUrl: "https://hadirlab-backend.vercel.app/api/pembayaran/selesai",
+    });
+    assert.equal(snap.token, "snap-token-1");
+    assert.deepEqual(capturedBody?.callbacks, {
+      finish: "https://hadirlab-backend.vercel.app/api/pembayaran/selesai",
+    });
+
+    const htmlSukses = midtrans.renderHalamanSelesaiPembayaran({
+      orderId: "HL-test-1",
+      transactionStatus: "settlement",
+    });
+    assert.match(htmlSukses, /Pembayaran Diterima/);
+    assert.match(htmlSukses, /HL-test-1/);
+    assert.match(htmlSukses, /myapp:\/\/praktikan\/pembayaran/);
+
+    const htmlXss = midtrans.renderHalamanSelesaiPembayaran({
+      orderId: "<script>alert(1)</script>",
+      transactionStatus: "expire",
+    });
+    assert.match(htmlXss, /Pembayaran Belum Berhasil/);
+    assert.doesNotMatch(htmlXss, /<script>/);
+  } finally {
+    if (prevServer === undefined) delete process.env.MIDTRANS_SERVER_KEY;
+    else process.env.MIDTRANS_SERVER_KEY = prevServer;
+    globalThis.fetch = prevFetch;
+  }
 });
 
 test("petakanStatusMidtrans dan buatOrderIdMidtrans mematuhi kontrak Midtrans", () => {
@@ -191,4 +322,381 @@ test("helper pembayaran & presensi memanggil backend Vercel dengan Firebase Bear
     else process.env.EXPO_PUBLIC_BACKEND_URL = prevUrl;
     globalThis.fetch = prevFetch;
   }
+});
+
+test("handler webhook Midtrans memverifikasi Signature Secret Key dan menolak downgrade status lunas", async () => {
+  const prevSig = process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+  const prevServer = process.env.MIDTRANS_SERVER_KEY;
+  process.env.MIDTRANS_SIGNATURE_SECRET_KEY = "sig-secret-sandbox";
+  process.env.MIDTRANS_SERVER_KEY = "server-key-sandbox";
+
+  const docs = new Map([
+    [
+      "payments/HL-fine1-100",
+      {
+        orderId: "HL-fine1-100",
+        fineId: "s1_u1",
+        uid: "u1",
+        namaPraktikum: "Pemrograman Mobile",
+        nominal: 5000,
+        status: "pending",
+      },
+    ],
+    [
+      "payments/HL-fine1-050",
+      {
+        orderId: "HL-fine1-050",
+        fineId: "s1_u1",
+        uid: "u1",
+        namaPraktikum: "Pemrograman Mobile",
+        nominal: 5000,
+        status: "pending",
+      },
+    ],
+    [
+      "fines/s1_u1",
+      {
+        uid: "u1",
+        nominal: 5000,
+        status: "pending",
+      },
+    ],
+  ]);
+  const notifTerkirim = [];
+  const orderDibatalkan = [];
+
+  const mockDb = {
+    doc: (path) => ({ path }),
+    collection: (nama) => ({
+      where: (field, _op, nilai) => ({
+        get: async () => ({
+          docs: Array.from(docs.entries())
+            .filter(([path, data]) => path.startsWith(`${nama}/`) && data[field] === nilai)
+            .map(([path, data]) => ({
+              id: path.slice(nama.length + 1),
+              ref: { path },
+              data: () => data,
+            })),
+        }),
+      }),
+    }),
+    batch: () => {
+      const ops = [];
+      return {
+        update: (ref, patch) => ops.push(() => docs.set(ref.path, { ...(docs.get(ref.path) ?? {}), ...patch })),
+        set: (ref, data) => ops.push(() => docs.set(ref.path, data)),
+        commit: async () => {
+          for (const op of ops) op();
+        },
+      };
+    },
+    runTransaction: async (fn) =>
+      fn({
+        get: async (ref) => ({
+          exists: docs.has(ref.path),
+          data: () => docs.get(ref.path),
+        }),
+        update: (ref, patch) => {
+          docs.set(ref.path, { ...(docs.get(ref.path) ?? {}), ...patch });
+        },
+      }),
+  };
+
+  const webhookMod = loadSource("backend/api/midtrans/webhook.ts", {
+    "firebase-admin/firestore": { FieldValue: { serverTimestamp: () => "SERVER_TS" } },
+    "../../lib/firebaseAdmin": {
+      ambilDb: () => mockDb,
+      kirimNotifikasiKeUids: async (uids, payload) => {
+        notifTerkirim.push({ uids, payload });
+      },
+    },
+    "../../lib/keterlambatan": keterlambatanServer,
+    "../../lib/midtrans": {
+      ...midtrans,
+      batalkanTransaksiMidtrans: async (id) => {
+        orderDibatalkan.push(id);
+        return true;
+      },
+    },
+  });
+
+  const buatRes = () => {
+    const out = { statusCode: 0, body: null };
+    return {
+      out,
+      status(code) {
+        out.statusCode = code;
+        return this;
+      },
+      json(payload) {
+        out.body = payload;
+        return this;
+      },
+      end() {
+        return this;
+      },
+    };
+  };
+
+  const sign = (orderId, statusCode, grossAmount, key) =>
+    crypto
+      .createHash("sha512")
+      .update(`${orderId}${statusCode}${grossAmount}${key}`)
+      .digest("hex");
+
+  try {
+    // 1. Settlement ditandatangani dengan Signature Secret Key -> 200 OK & lunas.
+    const res1 = buatRes();
+    await webhookMod.default(
+      {
+        method: "POST",
+        body: {
+          order_id: "HL-fine1-100",
+          status_code: "200",
+          gross_amount: "5000.00",
+          transaction_status: "settlement",
+          payment_type: "gopay",
+          transaction_id: "tx-1",
+          transaction_time: "2026-12-01 12:02:48",
+          signature_key: sign("HL-fine1-100", "200", "5000.00", "sig-secret-sandbox"),
+        },
+      },
+      res1,
+    );
+    assert.equal(res1.out.statusCode, 200);
+    assert.deepEqual(res1.out.body, { ok: true, status: "success" });
+    assert.equal(docs.get("payments/HL-fine1-100").status, "success");
+    assert.equal(docs.get("fines/s1_u1").status, "success");
+    // Transaksi pending lama untuk fineId yang sama otomatis ditutup menjadi failed + dibatalkan di Midtrans.
+    assert.equal(docs.get("payments/HL-fine1-050").status, "failed");
+    assert.equal(docs.get("payments/HL-fine1-050").midtransStatus, "cancel");
+    assert.deepEqual(orderDibatalkan, ["HL-fine1-050"]);
+    assert.equal(notifTerkirim.length, 1);
+
+    // 1b. Webhook `cancel` susulan untuk order lama yang sudah ditutup tidak mengirim notifikasi gagal palsu.
+    const res1b = buatRes();
+    await webhookMod.default(
+      {
+        method: "POST",
+        body: {
+          order_id: "HL-fine1-050",
+          status_code: "200",
+          gross_amount: "5000.00",
+          transaction_status: "cancel",
+          signature_key: sign("HL-fine1-050", "200", "5000.00", "sig-secret-sandbox"),
+        },
+      },
+      res1b,
+    );
+    assert.equal(res1b.out.statusCode, 200);
+    assert.equal(docs.get("fines/s1_u1").status, "success");
+    assert.equal(notifTerkirim.length, 1);
+
+    // 2. Retry `pending` yang datang belakangan TIDAK boleh menurunkan status `success`.
+    const res2 = buatRes();
+    await webhookMod.default(
+      {
+        method: "POST",
+        body: {
+          order_id: "HL-fine1-100",
+          status_code: "201",
+          gross_amount: "5000.00",
+          transaction_status: "pending",
+          payment_type: "gopay",
+          signature_key: sign("HL-fine1-100", "201", "5000.00", "sig-secret-sandbox"),
+        },
+      },
+      res2,
+    );
+    assert.equal(res2.out.statusCode, 200);
+    assert.deepEqual(res2.out.body, { ok: true, status: "success" });
+    assert.equal(docs.get("payments/HL-fine1-100").status, "success");
+    assert.equal(docs.get("fines/s1_u1").status, "success");
+    assert.equal(notifTerkirim.length, 1);
+
+    // 3. Signature salah ditolak 403.
+    const res3 = buatRes();
+    await webhookMod.default(
+      {
+        method: "POST",
+        body: {
+          order_id: "HL-fine1-100",
+          status_code: "200",
+          gross_amount: "5000.00",
+          transaction_status: "settlement",
+          signature_key: "salah",
+        },
+      },
+      res3,
+    );
+    assert.equal(res3.out.statusCode, 403);
+  } finally {
+    if (prevSig === undefined) delete process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+    else process.env.MIDTRANS_SIGNATURE_SECRET_KEY = prevSig;
+    if (prevServer === undefined) delete process.env.MIDTRANS_SERVER_KEY;
+    else process.env.MIDTRANS_SERVER_KEY = prevServer;
+  }
+});
+
+test("handler /api/pembayaran/selesai mengembalikan halaman konfirmasi HTML HadirLab", () => {
+  const selesaiMod = loadSource("backend/api/pembayaran/selesai.ts", {
+    "../../lib/midtrans": midtrans,
+  });
+
+  const headers = {};
+  const out = { statusCode: 0, body: "" };
+  const res = {
+    setHeader(k, v) {
+      headers[k.toLowerCase()] = v;
+    },
+    status(code) {
+      out.statusCode = code;
+      return this;
+    },
+    send(body) {
+      out.body = body;
+      return this;
+    },
+    json(body) {
+      out.body = body;
+      return this;
+    },
+    end() {
+      return this;
+    },
+  };
+
+  selesaiMod.default(
+    {
+      method: "GET",
+      query: { order_id: "HL-fine1-100", transaction_status: "settlement" },
+    },
+    res,
+  );
+  assert.equal(out.statusCode, 200);
+  assert.match(headers["content-type"], /text\/html/);
+  assert.match(out.body, /Pembayaran Diterima/);
+  assert.match(out.body, /HL-fine1-100/);
+  assert.match(out.body, /myapp:\/\/praktikan\/pembayaran/);
+});
+
+test("handler /api/pembayaran/buat menutup transaksi pending lama saat membuat transaksi baru", async () => {
+  const docs = new Map([
+    [
+      "fines/s1_u1",
+      {
+        uid: "u1",
+        sessionId: "s1",
+        namaPraktikum: "Tes Denda",
+        modul: "Pertemuan 1",
+        nominal: 5000,
+        status: "pending",
+        orderIdTerakhir: "HL-s1_u1-LAMA",
+      },
+    ],
+    [
+      "users/u1",
+      {
+        nama: "Ganjar",
+        email: "ganjar@gmail.com",
+      },
+    ],
+    [
+      "payments/HL-s1_u1-LAMA",
+      {
+        orderId: "HL-s1_u1-LAMA",
+        fineId: "s1_u1",
+        uid: "u1",
+        nominal: 5000,
+        status: "pending",
+      },
+    ],
+  ]);
+  const orderDibatalkan = [];
+
+  const mockDb = {
+    doc: (path) => ({
+      path,
+      get: async () => ({
+        exists: docs.has(path),
+        data: () => docs.get(path),
+      }),
+    }),
+    collection: (nama) => ({
+      where: (field, _op, nilai) => ({
+        get: async () => ({
+          docs: Array.from(docs.entries())
+            .filter(([path, data]) => path.startsWith(`${nama}/`) && data[field] === nilai)
+            .map(([path, data]) => ({
+              id: path.slice(nama.length + 1),
+              ref: { path },
+              data: () => data,
+            })),
+        }),
+      }),
+    }),
+    batch: () => {
+      const ops = [];
+      return {
+        update: (ref, patch) => ops.push(() => docs.set(ref.path, { ...(docs.get(ref.path) ?? {}), ...patch })),
+        set: (ref, data) => ops.push(() => docs.set(ref.path, data)),
+        commit: async () => {
+          for (const op of ops) op();
+        },
+      };
+    },
+  };
+
+  const buatMod = loadSource("backend/api/pembayaran/buat.ts", {
+    "firebase-admin/firestore": { FieldValue: { serverTimestamp: () => "SERVER_TS" } },
+    "../../lib/firebaseAdmin": {
+      ambilDb: () => mockDb,
+      verifikasiBearerToken: async () => ({ uid: "u1", email: "ganjar@gmail.com" }),
+    },
+    "../../lib/keterlambatan": keterlambatanServer,
+    "../../lib/midtrans": {
+      ...midtrans,
+      buatOrderIdMidtrans: () => "HL-s1_u1-BARU",
+      buatTransaksiSnapMidtrans: async () => ({
+        token: "tok-baru",
+        redirectUrl: "https://app.sandbox.midtrans.com/snap/v4/redirection/tok-baru",
+      }),
+      batalkanTransaksiMidtrans: async (id) => {
+        orderDibatalkan.push(id);
+        return true;
+      },
+    },
+  });
+
+  const out = { statusCode: 0, body: null };
+  const res = {
+    status(code) {
+      out.statusCode = code;
+      return this;
+    },
+    json(body) {
+      out.body = body;
+      return this;
+    },
+    end() {
+      return this;
+    },
+  };
+
+  await buatMod.default(
+    {
+      method: "POST",
+      headers: { "x-forwarded-host": "hadirlab-backend.vercel.app" },
+      body: { fineId: "s1_u1" },
+    },
+    res,
+  );
+
+  assert.equal(out.statusCode, 200);
+  assert.equal(out.body.orderId, "HL-s1_u1-BARU");
+  assert.equal(docs.get("payments/HL-s1_u1-LAMA").status, "failed");
+  assert.equal(docs.get("payments/HL-s1_u1-LAMA").midtransStatus, "cancel");
+  assert.equal(docs.get("payments/HL-s1_u1-BARU").status, "pending");
+  assert.equal(docs.get("fines/s1_u1").orderIdTerakhir, "HL-s1_u1-BARU");
+  assert.deepEqual(orderDibatalkan, ["HL-s1_u1-LAMA"]);
 });
