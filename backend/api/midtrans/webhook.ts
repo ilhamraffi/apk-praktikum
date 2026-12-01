@@ -8,11 +8,29 @@ import { FieldValue } from "firebase-admin/firestore";
 import { ambilDb, kirimNotifikasiKeUids } from "../../lib/firebaseAdmin";
 import { formatRupiah } from "../../lib/keterlambatan";
 import {
-  ambilServerKeyMidtrans,
+  ambilDaftarKunciSignatureMidtrans,
+  batalkanTransaksiMidtrans,
   petakanStatusMidtrans,
   verifikasiSignatureMidtrans,
   type PayloadWebhookMidtrans,
 } from "../../lib/midtrans";
+
+function parseBodyWebhook(body: unknown): PayloadWebhookMidtrans {
+  if (typeof body === "string") {
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && typeof parsed === "object") {
+        return parsed as PayloadWebhookMidtrans;
+      }
+    } catch {
+      return {};
+    }
+  }
+  if (body && typeof body === "object") {
+    return body as PayloadWebhookMidtrans;
+  }
+  return {};
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === "OPTIONS") return res.status(204).end();
@@ -21,10 +39,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const payload = (req.body ?? {}) as PayloadWebhookMidtrans;
-    const serverKey = ambilServerKeyMidtrans();
+    const payload = parseBodyWebhook(req.body);
+    const daftarKunciSignature = ambilDaftarKunciSignatureMidtrans();
 
-    if (!verifikasiSignatureMidtrans(payload, serverKey)) {
+    if (!verifikasiSignatureMidtrans(payload, daftarKunciSignature)) {
+      console.warn("[midtrans-webhook] signature_invalid", {
+        orderId: typeof payload.order_id === "string" ? payload.order_id : null,
+        statusCode: typeof payload.status_code === "string" ? payload.status_code : null,
+        transactionStatus:
+          typeof payload.transaction_status === "string" ? payload.transaction_status : null,
+        jumlahKunciDiuji: daftarKunciSignature.length,
+      });
       return res.status(403).json({ error: "Signature Midtrans tidak valid." });
     }
 
@@ -67,24 +92,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const fineSnap = fineRef ? await tx.get(fineRef) : null;
       const statusLamaPayment = payment.status;
       const statusLamaFine = fineSnap?.data()?.status;
+      const sudahLunasPayment = statusLamaPayment === "success";
+      const statusAkhir = sudahLunasPayment ? "success" : statusBaru;
 
-      tx.update(paymentRef, {
-        status: statusBaru,
-        metodePembayaran,
-        midtransTransactionId,
-        midtransStatus,
-        waktuTransaksi: waktuTransaksi ?? FieldValue.serverTimestamp(),
-        diperbaruiPada: FieldValue.serverTimestamp(),
-      });
-
-      // Jangan pernah menurunkan status tagihan yang sudah lunas (`success`)
+      // Jangan pernah menurunkan status transaksi/tagihan yang sudah lunas (`success`)
+      // apabila retry webhook `pending` datang terlambat setelah `settlement`,
       // dan JANGAN mengubah dokumen `attendance` (SRS-21).
+      if (!sudahLunasPayment) {
+        tx.update(paymentRef, {
+          status: statusBaru,
+          metodePembayaran,
+          midtransTransactionId,
+          midtransStatus,
+          waktuTransaksi: waktuTransaksi ?? FieldValue.serverTimestamp(),
+          diperbaruiPada: FieldValue.serverTimestamp(),
+        });
+      }
+
       if (fineRef && fineSnap?.exists && statusLamaFine !== "success") {
         tx.update(fineRef, {
-          status: statusBaru,
+          status: statusAkhir,
           orderIdTerakhir: orderId,
           diperbaruiPada: FieldValue.serverTimestamp(),
-          ...(statusBaru === "success" ? { dibayarPada: FieldValue.serverTimestamp() } : {}),
+          ...(statusAkhir === "success" ? { dibayarPada: FieldValue.serverTimestamp() } : {}),
         });
       }
 
@@ -96,19 +126,59 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         namaPraktikum:
           typeof payment.namaPraktikum === "string" ? payment.namaPraktikum : "Praktikum",
         nominal: nominalTercatat,
-        statusBerubah: statusLamaPayment !== statusBaru,
+        statusAkhir,
+        tagihanSudahLunas: statusLamaFine === "success",
+        statusBerubah: !sudahLunasPayment && statusLamaPayment !== statusBaru,
       };
     });
 
     if (!hasil.ditemukan) {
+      console.warn("[midtrans-webhook] payment_not_found", { orderId });
       return res.status(404).json({ error: "Transaksi pembayaran tidak ditemukan." });
     }
     if (!hasil.nominalCocok) {
+      console.warn("[midtrans-webhook] nominal_mismatch", { orderId, grossAmount });
       return res.status(400).json({ error: "Nominal transaksi tidak cocok." });
     }
 
-    if (hasil.uid && hasil.statusBerubah && (statusBaru === "success" || statusBaru === "failed")) {
-      const sukses = statusBaru === "success";
+    // Jika tagihan sudah lunas (`success`), tutup semua transaksi `pending` lain
+    // pada `fineId` yang sama agar tidak menggantung atau terbayar ganda.
+    if (hasil.statusAkhir === "success" && hasil.fineId) {
+      try {
+        const paymentsSamaSnap = await db
+          .collection("payments")
+          .where("fineId", "==", hasil.fineId)
+          .get();
+        const docsPendingLain = paymentsSamaSnap.docs.filter(
+          (docSnap) => docSnap.id !== orderId && docSnap.data()?.status === "pending",
+        );
+        if (docsPendingLain.length > 0) {
+          const batch = db.batch();
+          for (const docSnap of docsPendingLain) {
+            batch.update(docSnap.ref, {
+              status: "failed",
+              midtransStatus: "cancel",
+              diperbaruiPada: FieldValue.serverTimestamp(),
+            });
+          }
+          await batch.commit();
+          await Promise.allSettled(
+            docsPendingLain.map((docSnap) => batalkanTransaksiMidtrans(docSnap.id)),
+          );
+        }
+      } catch {
+        // Pembersihan transaksi pending lama bersifat best-effort agar tidak menggagalkan webhook lunas.
+      }
+    }
+
+    const perluKirimNotif =
+      Boolean(hasil.uid) &&
+      hasil.statusBerubah &&
+      (hasil.statusAkhir === "success" ||
+        (hasil.statusAkhir === "failed" && !hasil.tagihanSudahLunas));
+
+    if (perluKirimNotif) {
+      const sukses = hasil.statusAkhir === "success";
       await kirimNotifikasiKeUids([hasil.uid], {
         title: sukses ? "Pembayaran denda berhasil" : "Pembayaran denda gagal",
         body: sukses
@@ -123,7 +193,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }).catch(() => {});
     }
 
-    return res.status(200).json({ ok: true, status: statusBaru });
+    return res.status(200).json({ ok: true, status: hasil.statusAkhir });
   } catch (error) {
     return res.status(500).json({
       error: error instanceof Error ? error.message : "Gagal memproses webhook Midtrans.",
