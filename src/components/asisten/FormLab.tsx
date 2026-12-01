@@ -105,7 +105,12 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
       setError("Nama laboratorium maksimal 120 karakter.");
       return;
     }
-    if (gedung.trim().length > 160) {
+    const gedungBersih = gedung.trim();
+    if (!gedungBersih) {
+      setError("Gedung / lokasi wajib diisi.");
+      return;
+    }
+    if (gedungBersih.length > 160) {
       setError("Keterangan gedung maksimal 160 karakter.");
       return;
     }
@@ -198,7 +203,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
               maxLength={120}
             />
 
-            <Text style={styles.label}>Gedung / keterangan (opsional)</Text>
+            <Text style={styles.label}>Gedung / lokasi</Text>
             <TextInput
               style={styles.input}
               value={gedung}

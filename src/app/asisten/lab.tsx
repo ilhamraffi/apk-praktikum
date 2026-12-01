@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { FormLab } from "../../components/asisten/FormLab";
 import { KonfirmasiHapus } from "../../components/asisten/KonfirmasiHapus";
 import {
@@ -41,6 +41,7 @@ function formatRadius(nilai: number | null | undefined): string {
 }
 
 export default function KelolaLabScreen() {
+  const insets = useSafeAreaInsets();
   const { loading: loadingAuth, role } = useAuth();
   const boleh = role === "ASLAB";
   const { lab, loading, error } = useDaftarLab();
@@ -96,7 +97,10 @@ export default function KelolaLabScreen() {
       <FlatList
         data={lab}
         keyExtractor={(item) => item.id ?? ""}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 116 },
+        ]}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         renderItem={({ item }) => (
           <View style={styles.card}>
@@ -139,7 +143,7 @@ export default function KelolaLabScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.brandRow}>
-              <Link href="/asisten" replace asChild>
+              <Link href="/aslab" replace asChild>
                 <TouchableOpacity accessibilityRole="link" style={styles.backLink}>
                   <Text style={styles.backArrow}>‹</Text>
                   <Text style={styles.backText}>Kembali</Text>

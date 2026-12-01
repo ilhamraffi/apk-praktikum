@@ -184,6 +184,7 @@ export function validasiBarisBulk(
   if (jenis === "lab") {
     const d = data as DataBarisLabBulk;
     if (!d.nama.trim()) masalah.push("Nama lab masih kosong.");
+    if (!d.gedung.trim()) masalah.push("Gedung / lokasi masih kosong.");
     const lat = parseAngka(d.latitude);
     const lng = parseAngka(d.longitude);
     const radius = parseAngka(d.radiusMeter);
