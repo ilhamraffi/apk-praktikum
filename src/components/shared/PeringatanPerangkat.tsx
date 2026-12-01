@@ -79,9 +79,7 @@ export function PeringatanLokasiPeta({
     return (
       <View accessibilityLiveRegion="polite" style={styles.loadingBar}>
         <ActivityIndicator size="small" color={warna.utama} />
-        <Text style={styles.loadingText}>
-          Mencari lokasi perangkat... Peta laboratorium tetap dapat digunakan.
-        </Text>
+        <Text style={styles.loadingText}>Mencari perangkat</Text>
       </View>
     );
   }
@@ -109,11 +107,10 @@ export function PeringatanLokasiPeta({
           }
         : {
             lencana: timeout ? "Waktu habis" : "Belum tersedia",
-            judul: timeout
-              ? "Pencarian lokasi melewati batas waktu"
-              : "Lokasi perangkat belum tersedia",
-            deskripsi:
-              "Koordinat GPS perangkat belum dapat dibaca. Pastikan sinyal GPS memadai lalu tekan Coba lagi.",
+            judul: timeout ? "Lokasi tidak ditemukan" : "Lokasi belum tersedia",
+            deskripsi: timeout
+              ? "Sinyal GPS belum terbaca. Tekan Coba lagi."
+              : "GPS belum terbaca. Tekan Coba lagi.",
             tampilPengaturan: false,
             labelAksi: "Coba lagi",
             onAksi: onMuatUlang,

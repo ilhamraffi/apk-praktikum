@@ -201,10 +201,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         );
       }
 
-      const mulaiMs =
-        session.mulai instanceof Timestamp
-          ? session.mulai.toMillis()
-          : null;
+      // Acuan keterlambatan memakai jam saat asisten menekan tombol Buka Sesi (`dibukaPada`),
+      // dengan fallback ke jam jadwal `mulai` untuk sesi lama yang belum memiliki `dibukaPada`.
+      const acuanMulaiMs =
+        session.dibukaPada instanceof Timestamp
+          ? session.dibukaPada.toMillis()
+          : session.mulai instanceof Timestamp
+            ? session.mulai.toMillis()
+            : null;
       const gracePeriodMenit = isNumber(lab.gracePeriodMenit)
         ? lab.gracePeriodMenit
         : GRACE_PERIOD_DEFAULT_MENIT;
@@ -214,7 +218,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const ketepatan = hitungKeterlambatanServer(
         sekarangMs,
-        mulaiMs,
+        acuanMulaiMs,
         gracePeriodMenit,
       );
 

@@ -373,9 +373,9 @@ export function evaluasiPresensiLokasi(
       return {
         ...dasar,
         kode: "lokasi_timeout",
-        pesanNonaktif: "Pencarian lokasi melewati batas waktu. Coba lagi.",
-        judulStatus: "Pencarian lokasi melewati batas waktu",
-        deskripsiStatus: "Perangkat belum mendapatkan koordinat GPS. Pastikan GPS aktif atau pindah ke area dengan sinyal lebih baik, lalu coba lagi.",
+        pesanNonaktif: "Lokasi tidak ditemukan. Coba lagi.",
+        judulStatus: "Lokasi tidak ditemukan",
+        deskripsiStatus: "Sinyal GPS belum terbaca. Tekan Coba lagi.",
         labelLencana: "Waktu habis",
         nada: "peringatan",
         aksiLokasi: "coba_lagi_lokasi",
@@ -384,9 +384,9 @@ export function evaluasiPresensiLokasi(
     return {
       ...dasar,
       kode: "lokasi_memuat",
-      pesanNonaktif: "Mencari lokasi perangkat...",
-      judulStatus: "Mencari lokasi perangkat...",
-      deskripsiStatus: `Menunggu koordinat GPS untuk menghitung jarak ke ${lab.nama}.`,
+      pesanNonaktif: "Mencari perangkat",
+      judulStatus: "Mencari perangkat",
+      deskripsiStatus: `Menunggu sinyal GPS untuk ${lab.nama}.`,
       labelLencana: "Mencari GPS",
       nada: "netral",
     };
