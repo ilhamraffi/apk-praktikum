@@ -285,6 +285,15 @@ export function ringkasPembayaran(daftar: readonly TransaksiPembayaran[]): Ringk
   };
 }
 
+/** Memendekkan tampilan order ID Midtrans agar rapi 1 baris (nilai asli di Firestore tetap utuh). */
+export function formatOrderIdRingkas(orderId: string | null | undefined): string {
+  if (typeof orderId !== "string") return "-";
+  const bersih = orderId.trim();
+  if (!bersih) return "-";
+  if (bersih.length <= 16) return bersih;
+  return `${bersih.slice(0, 7)}…${bersih.slice(-6)}`;
+}
+
 /** Memastikan URL redirect Midtrans aman untuk dibuka di WebBrowser (hanya https). */
 export function urlPembayaranAman(url: string | null | undefined): string | null {
   if (typeof url !== "string") return null;

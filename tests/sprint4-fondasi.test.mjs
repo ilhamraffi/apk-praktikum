@@ -67,8 +67,8 @@ test("buatTemplateCsv memisahkan 3 jenis template bulk (lab, praktikan, asprak)"
 
   assert.ok(tLab.header.includes("gracePeriodMenit"));
   assert.ok(tLab.header.includes("nominalDenda"));
-  assert.deepEqual(tPraktikan.header, ["nim", "nama", "email"]);
-  assert.deepEqual(tAsprak.header, ["nim", "nama", "email"]);
+  assert.deepEqual(tPraktikan.header, ["nim", "nama"]);
+  assert.deepEqual(tAsprak.header, ["nim", "nama"]);
 
   // Template yang dihasilkan harus 100% valid saat di-parse kembali.
   for (const jenis of ["lab", "praktikan", "asprak"]) {
@@ -97,6 +97,45 @@ test("parseCsvBulk mendukung pemisah titik koma Excel ID serta menandai baris ko
   // Setelah Aslab melengkapi data di ScrollView, validasi ulang harus lolos.
   const diperbaiki = { nim: hasil[1].data.nim, nama: "Siti", email: "siti@undip.ac.id" };
   assert.deepEqual(templateBulk.validasiBarisBulk("praktikan", diperbaiki), []);
+
+  // CSV 2 kolom (nim, nama) tanpa email harus langsung diterima & cocokkanPenggunaBulk mendukung NIM + fallback nama.
+  const csvDuaKolom = "nim,nama\n24060124140020,Agil Pratama\n24060124140021,Rifa Putri";
+  const hasilDua = templateBulk.parseCsvBulk("asprak", csvDuaKolom);
+  assert.equal(hasilDua.length, 2);
+  assert.equal(hasilDua.every((item) => item.diterima && item.masalah.length === 0), true);
+  assert.equal("email" in hasilDua[0].data, false);
+
+  const daftarAkun = [
+    { uid: "u-agil", nim: "24060124140020", nama: "Agil Pratama", email: "agil@undip.ac.id", role: "ASISTEN" },
+    { uid: "u-rifa", nim: "999999", nama: "Rifa Putri", email: "rifa@undip.ac.id", role: "ASISTEN" },
+  ];
+  assert.equal(templateBulk.cocokkanPenggunaBulk(hasilDua[0].data, daftarAkun)?.uid, "u-agil");
+  assert.equal(templateBulk.cocokkanPenggunaBulk(hasilDua[1].data, daftarAkun)?.uid, "u-rifa");
+
+  // CSV ekspor spreadsheet Lab Informatika (ada kop di atas + kolom kosong + No + Kelas Kuliah)
+  const csvLabUndip = [
+    ",LABORATORIUM INFORMATIKA UNDIP,,,",
+    ",DAFTAR PESERTA PRAKTIKUM,,,",
+    ",,,,",
+    ",SEMESTER,,: GASAL 2026/2027,",
+    ',JADWAL,,": Jumat, 15.40 - 17.40",',
+    ",MATA KULIAH,,: Sistem Operasi,",
+    ",,,,",
+    ",No,NIM,Nama,Kelas Kuliah",
+    ",1,24060125140127,FRISKA AMALIA PUTRI,A",
+    ",2,24060125120043,MUHAMMAD FIRDAUS SUBHAN,A",
+  ].join("\n");
+  const hasilUndip = templateBulk.parseCsvBulk("praktikan", csvLabUndip);
+  assert.equal(hasilUndip.length, 2);
+  assert.deepEqual(hasilUndip[0].data, {
+    nim: "24060125140127",
+    nama: "FRISKA AMALIA PUTRI",
+  });
+  assert.deepEqual(hasilUndip[1].data, {
+    nim: "24060125120043",
+    nama: "MUHAMMAD FIRDAUS SUBHAN",
+  });
+  assert.equal(hasilUndip.every((item) => item.diterima && item.masalah.length === 0), true);
 });
 
 test("verifikasiSignatureMidtrans menerima signature SHA-512 sah dan menolak payload termodifikasi", () => {

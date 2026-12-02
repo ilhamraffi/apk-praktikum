@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import * as Location from "expo-location";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Koordinat } from "../types";
 
 export type StatusLokasi =
@@ -21,9 +21,7 @@ const kosong = (): DataLokasi => ({
   status: "memuat",
 });
 
-function ubahKoordinat(
-  coords: Location.LocationObjectCoords,
-): Koordinat {
+function ubahKoordinat(coords: Location.LocationObjectCoords): Koordinat {
   return {
     latitude: coords.latitude,
     longitude: coords.longitude,

@@ -64,6 +64,8 @@ export interface Kelas {
   kode: string;
   pesertaUids: string[];
   asistenUid?: string | null;
+  asistenUids?: string[];
+  aslabUids?: string[];
 }
 
 /** Dokumen `sessions/{sessionId}`. */

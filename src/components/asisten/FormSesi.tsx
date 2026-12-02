@@ -212,7 +212,7 @@ export function FormSesi({
                           ? styles.dropdownValue
                           : styles.dropdownPlaceholder
                       }
-                    > 
+                    >
                       {kelasTerpilih
                         ? `${kelasTerpilih.nama} (${kelasTerpilih.kode})`
                         : "Pilih kelas praktikum"}

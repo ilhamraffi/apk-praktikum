@@ -1,7 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useReferensiIzinAsisten } from "../../../hooks/useReferensiIzinAsisten";
 import type { PengajuanIzin, StatusIzin } from "../../../types";
-import { LABEL_STATUS_IZIN, teksIzin } from "../../../utils/izinAsisten";
+import { LABEL_STATUS_IZIN, ringkasIdIzin, teksIzin } from "../../../utils/izinAsisten";
 import { HasilAnalisisIzin } from "../../izin/HasilAnalisisIzin";
 import { warna } from "../../../theme";
 
@@ -15,10 +15,10 @@ export function IdentitasPengajuanIzin({ asistenUid, pengajuan }: { asistenUid: 
   return (
     <View style={styles.section}>
       <Text style={styles.title}>{teksIzin(profil.data?.nama, profil.loading ? "Memuat praktikan..." : "Profil tidak tersedia")}</Text>
-      <Text selectable style={styles.muted}>NIM: {teksIzin(profil.data?.nim, "Belum tersedia")} · UID: {pengajuan.uid}</Text>
+      <Text selectable style={styles.muted}>NIM: {teksIzin(profil.data?.nim, "Belum tersedia")} · UID: {ringkasIdIzin(pengajuan.uid)}</Text>
       <Text style={styles.heading}>{teksIzin(sesi.data?.namaPraktikum, sesi.loading ? "Memuat sesi..." : "Sesi tidak tersedia")}</Text>
       {sesi.data ? <Text style={styles.muted}>teksWaktuSesi(sesi.data) · {teksIzin(sesi.data.waktu, "Jadwal belum tersedia")}</Text> : null}
-      <Text selectable style={styles.muted}>ID sesi: {pengajuan.sessionId}</Text>
+      <Text selectable style={styles.muted}>ID sesi: {ringkasIdIzin(pengajuan.sessionId)}</Text>
       {profil.error || sesi.error ? (
         <View>
           <Text accessibilityRole="alert" style={styles.warning}>Informasi praktikan/sesi belum dapat dimuat. {profil.error ?? sesi.error}</Text>

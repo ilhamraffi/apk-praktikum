@@ -25,6 +25,7 @@ import { pesanError } from "../../../lib/errors";
 import { buatTransaksiDenda } from "../../../lib/pembayaran";
 import { radius, warna } from "../../../theme";
 import {
+  formatOrderIdRingkas,
   formatWaktuPembayaran,
   infoStatusTagihan,
   urlPembayaranAman,
@@ -246,14 +247,16 @@ export default function DetailDendaPraktikanScreen() {
                 {tagihan.orderIdTerakhir ? (
                   <View style={styles.metaRow}>
                     <Text style={styles.metaLabel}>Order terakhir</Text>
-                    <Text style={styles.metaValue}>{tagihan.orderIdTerakhir}</Text>
+                    <Text style={styles.metaValue} numberOfLines={1}>
+                      {formatOrderIdRingkas(tagihan.orderIdTerakhir)}
+                    </Text>
                   </View>
                 ) : null}
               </View>
 
               <View style={styles.noteBox}>
                 <Text style={styles.noteText}>
-                  Pembayaran denda hanya melunasi tagihan keterlambatan dan tidak mengubah status kehadiranmu.
+                  Denda tidak mempengaruhi status kehadiran
                 </Text>
               </View>
             </View>
@@ -269,9 +272,6 @@ export default function DetailDendaPraktikanScreen() {
             {tagihan.status === "success" ? (
               <View style={styles.successCard}>
                 <Text style={styles.successTitle}>Tagihan sudah lunas</Text>
-                <Text style={styles.successText}>
-                  Pembayaranmu telah terverifikasi oleh server. Simpan bukti pada halaman riwayat pembayaran.
-                </Text>
                 <Link href="/praktikan/pembayaran" asChild>
                   <TouchableOpacity
                     accessibilityRole="link"
@@ -483,7 +483,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   successTitle: { color: warna.suksesTeks, fontSize: 16, fontWeight: "800" },
-  successText: { color: warna.suksesTeks, fontSize: 13, lineHeight: 20 },
   primaryButton: {
     minHeight: 48,
     paddingHorizontal: 18,

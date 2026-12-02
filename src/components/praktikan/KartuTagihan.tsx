@@ -7,6 +7,7 @@ import { radius, warna } from "../../theme";
 import type { StatusPembayaran, TagihanDenda, TransaksiPembayaran } from "../../types";
 import {
   formatMetodePembayaran,
+  formatOrderIdRingkas,
   formatTanggalTagihan,
   formatWaktuPembayaran,
   infoStatusTagihan,
@@ -157,7 +158,7 @@ export function KartuRiwayatPembayaran({
         <View style={styles.titleWrap}>
           <Text style={styles.title}>{labelSesi}</Text>
           <Text style={styles.orderId} numberOfLines={1}>
-            ID: {transaksi.orderId}
+            ID: {formatOrderIdRingkas(transaksi.orderId)}
           </Text>
         </View>
         <LencanaStatusPembayaran status={transaksi.status} jenis="transaksi" />

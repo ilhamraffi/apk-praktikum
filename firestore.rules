@@ -114,7 +114,8 @@ service cloud.firestore {
     match /classes/{classId} {
       allow read: if isPengelola()
         || (isPraktikan() && request.auth.uid in resource.data.pesertaUids);
-      allow write: if isPengelola();
+      // Pengelolaan kelas & distribusi asprak/praktikan hanya dilakukan oleh ASLAB.
+      allow write: if isAslab();
     }
 
     match /sessions/{sessionId} {

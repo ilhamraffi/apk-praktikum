@@ -6,7 +6,7 @@ import { BilahTab, type ItemTab } from "../../components/navigasi/BilahTab";
 
 const ITEM: ItemTab[] = [
   { name: "index", label: "Beranda", ikon: "beranda" },
-  { name: "kelas", label: "Kelas", ikon: "kelas" },
+  { name: "kelas", label: "Sesi", ikon: "kelas" },
   { name: "izin", label: "Izin", ikon: "izin" },
   { name: "profil", label: "Profil", ikon: "profil" },
 ];
