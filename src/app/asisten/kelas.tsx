@@ -1,17 +1,16 @@
+// src/app/asisten/kelas.tsx
+// Ruang Asprak: mengelola sesi praktikum pada kelas tanggung jawabnya (kelas dibuat oleh Aslab).
 import { Link, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { FormKelas } from "../../components/asisten/FormKelas";
 import { FormSesi } from "../../components/asisten/FormSesi";
-import { KelolaPeserta } from "../../components/asisten/KelolaPeserta";
 import { KonfirmasiHapus } from "../../components/asisten/KonfirmasiHapus";
 import { StatusSesi } from "../../components/asisten/StatusSesi";
 import {
@@ -19,17 +18,8 @@ import {
   ErrorBanner,
   Loading,
 } from "../../components/shared/StatusLayar";
-import { useWajibAsisten } from "../../hooks/useWajibAsisten";
-import {
-  buatKelas,
-  hapusKelas,
-  hapusPeserta,
-  perbaruiKelas,
-  tambahPeserta,
-  useDaftarKelas,
-} from "../../hooks/useKelas";
+import { useDaftarKelas } from "../../hooks/useKelas";
 import { useDaftarLab } from "../../hooks/useLab";
-import { useDaftarPraktikan } from "../../hooks/usePeserta";
 import {
   buatSesi,
   hapusSeriSesi,
@@ -38,12 +28,11 @@ import {
   perbaruiSesi,
   useDaftarSesi,
 } from "../../hooks/useSesi";
+import { useWajibAsisten } from "../../hooks/useWajibAsisten";
 import { pesanError } from "../../lib/errors";
-import type { Kelas, Sesi } from "../../types";
-import { teksWaktuSesi } from "../../utils/waktuSesi";
 import { warna } from "../../theme";
-
-type TabKelola = "kelas" | "sesi";
+import type { Sesi } from "../../types";
+import { teksWaktuSesi } from "../../utils/waktuSesi";
 
 interface GrupSesi {
   key: string;
@@ -93,23 +82,10 @@ function kelompokkanSesi(daftarSesi: Sesi[]): GrupSesi[] {
 export default function KelolaKelasScreen() {
   const router = useRouter();
   const { loading: loadingAuth, boleh } = useWajibAsisten();
-  const { kelas, mapKelas, loading, error } = useDaftarKelas();
+  const { kelas, mapKelas, loading: loadingKelas, error: errorKelas } = useDaftarKelas();
   const { sesi, loading: loadingSesi, error: errorSesi } = useDaftarSesi();
   const { mapLab } = useDaftarLab();
-  const { pengguna: daftarPraktikan } = useDaftarPraktikan();
 
-  const [tabAktif, setTabAktif] = useState<TabKelola>("kelas");
-
-  // State untuk tab Kelas (tidak ada yang berubah pada fitur kelas praktikum)
-  const [formTerbuka, setFormTerbuka] = useState(false);
-  const [editKelas, setEditKelas] = useState<Kelas | null>(null);
-  const [kelasDihapus, setKelasDihapus] = useState<Kelas | null>(null);
-  const [kelasPesertaId, setKelasPesertaId] = useState<string | null>(null);
-  const [memprosesHapus, setMemprosesHapus] = useState(false);
-  const [errorHapus, setErrorHapus] = useState<string | null>(null);
-  const kelasPeserta = kelasPesertaId ? (mapKelas.get(kelasPesertaId) ?? null) : null;
-
-  // State untuk tab Sesi
   const [formSesiTerbuka, setFormSesiTerbuka] = useState(false);
   const [editTargetSesi, setEditTargetSesi] = useState<
     | { mode: "seri"; grup: GrupSesi }
@@ -156,21 +132,6 @@ export default function KelolaKelasScreen() {
     );
   }
 
-  const konfirmasiHapus = async () => {
-    if (!kelasDihapus?.id) return;
-    setMemprosesHapus(true);
-    setErrorHapus(null);
-    try {
-      await hapusKelas(kelasDihapus.id);
-      setKelasDihapus(null);
-    } catch (err) {
-      setKelasDihapus(null);
-      setErrorHapus(pesanError(err));
-    } finally {
-      setMemprosesHapus(false);
-    }
-  };
-
   const konfirmasiHapusSesi = async () => {
     if (!hapusTargetSesi) return;
     setMemprosesHapusSesi(true);
@@ -201,301 +162,177 @@ export default function KelolaKelasScreen() {
     return k ? `${k.nama} (${k.kode})` : "Kelas praktikum";
   };
 
-  const headerBersama = (
-    <View style={styles.header}>
-      {/* Segmen pilihan: Kelas & Sesi */}
-      <View accessibilityRole="tablist" style={styles.segmentWrap}>
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: tabAktif === "kelas" }}
-          onPress={() => setTabAktif("kelas")}
-          style={[styles.segmentBtn, tabAktif === "kelas" && styles.segmentBtnActive]}
-        >
-          <Text
-            style={[
-              styles.segmentText,
-              tabAktif === "kelas" && styles.segmentTextActive,
-            ]}
-          >
-            Kelas ({kelas.length})
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: tabAktif === "sesi" }}
-          onPress={() => setTabAktif("sesi")}
-          style={[styles.segmentBtn, tabAktif === "sesi" && styles.segmentBtnActive]}
-        >
-          <Text
-            style={[
-              styles.segmentText,
-              tabAktif === "sesi" && styles.segmentTextActive,
-            ]}
-          >
-            Sesi ({daftarGrupSesi.length})
-          </Text>
-        </Pressable>
-      </View>
-
-      {tabAktif === "kelas" ? (
-        <>
-          <View style={styles.headingRow}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Kelas praktikum
-            </Text>
-            <View style={styles.countBadge}>
-              <Text style={styles.countText}>{kelas.length} kelas</Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={styles.primaryBtn}
-            onPress={() => {
-              setEditKelas(null);
-              setFormTerbuka(true);
-            }}
-          >
-            <Text style={styles.primaryText}>Tambah kelas</Text>
-          </TouchableOpacity>
-          {error ? <ErrorBanner message={error} /> : null}
-          {errorHapus ? <ErrorBanner message={errorHapus} /> : null}
-        </>
-      ) : (
-        <>
-          <View style={styles.headingRow}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Sesi praktikum
-            </Text>
-            <View style={styles.countBadge}>
-              <Text style={styles.countText}>{sesi.length} pertemuan</Text>
-            </View>
-          </View>
-          <TouchableOpacity
-            style={styles.primaryBtn}
-            onPress={() => {
-              setEditTargetSesi(null);
-              setFormSesiTerbuka(true);
-            }}
-          >
-            <Text style={styles.primaryText}>Tambah sesi</Text>
-          </TouchableOpacity>
-          {errorSesi ? <ErrorBanner message={errorSesi} /> : null}
-          {errorHapusSesi ? <ErrorBanner message={errorHapusSesi} /> : null}
-        </>
-      )}
-    </View>
-  );
-
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
-      {tabAktif === "kelas" ? (
-        <FlatList
-          key="daftar-kelas"
-          data={kelas}
-          keyExtractor={(item) => item.id ?? ""}
-          contentContainerStyle={styles.content}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListHeaderComponent={headerBersama}
-          renderItem={({ item }) => (
+      <FlatList
+        data={daftarGrupSesi}
+        keyExtractor={(item) => item.key}
+        contentContainerStyle={styles.content}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <View style={styles.headingRow}>
+              <Text accessibilityRole="header" style={styles.title}>
+                Sesi praktikum
+              </Text>
+              <View style={styles.countBadge}>
+                <Text style={styles.countText}>{sesi.length} pertemuan</Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              disabled={kelas.length === 0}
+              style={[styles.primaryBtn, kelas.length === 0 && styles.btnDisabled]}
+              onPress={() => {
+                setEditTargetSesi(null);
+                setFormSesiTerbuka(true);
+              }}
+            >
+              <Text style={styles.primaryText}>Tambah sesi</Text>
+            </TouchableOpacity>
+            {kelas.length === 0 && !loadingKelas ? (
+              <Text style={styles.helperNote}>
+                Tunggu Aslab menugaskan kelas kepadamu sebelum membuat sesi.
+              </Text>
+            ) : null}
+            {errorKelas ? <ErrorBanner message={errorKelas} /> : null}
+            {errorSesi ? <ErrorBanner message={errorSesi} /> : null}
+            {errorHapusSesi ? <ErrorBanner message={errorHapusSesi} /> : null}
+          </View>
+        }
+        renderItem={({ item }) => {
+          const jumlahPertemuan = item.daftar.length;
+          const adalahSeri = Boolean(item.seriId && jumlahPertemuan > 1);
+          const sesiUtama = item.utama;
+          const terbuka = Boolean(seriTerbuka[item.key]);
+          return (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <View style={styles.cardInfo}>
-                  <Text style={styles.cardTitle}>{item.nama}</Text>
+                  <Text style={styles.cardTitle}>
+                    {sesiUtama.namaPraktikum?.trim() || "Praktikum"}
+                  </Text>
                   <Text style={styles.cardSub}>
-                    Kode {item.kode} · {item.pesertaUids?.length ?? 0} peserta
+                    {adalahSeri
+                      ? `${jumlahPertemuan} pertemuan berulang · ${labelKelas(sesiUtama.classId)}`
+                      : `${sesiUtama.modul?.trim() || "Sesi tunggal"} · ${labelKelas(sesiUtama.classId)}`}
+                  </Text>
+                  <Text style={styles.cardMeta}>
+                    {adalahSeri ? "Mulai: " : ""}
+                    {teksWaktuSesi(sesiUtama)}
+                  </Text>
+                  <Text style={styles.cardMeta}>
+                    Lab: {sesiUtama.ruangan?.trim() || "Belum diatur"}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  style={styles.manageBtn}
-                  onPress={() => setKelasPesertaId(item.id ?? null)}
-                >
-                  <Text style={styles.manageText}>Peserta</Text>
-                </TouchableOpacity>
+                {sesiUtama.id ? (
+                  <TouchableOpacity
+                    style={styles.manageBtn}
+                    onPress={() =>
+                      router.navigate({
+                        pathname: "/asisten/[sesiId]",
+                        params: { sesiId: sesiUtama.id! },
+                      })
+                    }
+                  >
+                    <Text style={styles.manageText}>Detail</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
+
               <View style={styles.cardActions}>
                 <TouchableOpacity
                   style={styles.editBtn}
                   onPress={() => {
-                    setEditKelas(item);
-                    setFormTerbuka(true);
+                    setEditTargetSesi({ mode: "seri", grup: item });
+                    setFormSesiTerbuka(true);
                   }}
                 >
-                  <Text style={styles.editText}>Ubah</Text>
+                  <Text style={styles.editText} numberOfLines={1}>
+                    {adalahSeri ? "Ubah semua" : "Ubah"}
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.deleteBtn}
-                  onPress={() => setKelasDihapus(item)}
+                  onPress={() => setHapusTargetSesi({ mode: "seri", grup: item })}
                 >
-                  <Text style={styles.deleteText}>Hapus</Text>
+                  <Text style={styles.deleteText} numberOfLines={1}>
+                    {adalahSeri ? "Hapus semua" : "Hapus"}
+                  </Text>
                 </TouchableOpacity>
               </View>
-            </View>
-          )}
-          ListEmptyComponent={
-            loading ? (
-              <Loading />
-            ) : (
-              <Empty
-                title="Belum ada kelas"
-                description="Tambahkan kelas untuk mengelompokkan praktikan."
-              />
-            )
-          }
-        />
-      ) : (
-        <FlatList
-          key="daftar-sesi"
-          data={daftarGrupSesi}
-          keyExtractor={(item) => item.key}
-          contentContainerStyle={styles.content}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListHeaderComponent={headerBersama}
-          renderItem={({ item }) => {
-            const jumlahPertemuan = item.daftar.length;
-            const adalahSeri = Boolean(item.seriId && jumlahPertemuan > 1);
-            const sesiUtama = item.utama;
-            const terbuka = Boolean(seriTerbuka[item.key]);
-            return (
-              <View style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardInfo}>
-                    <Text style={styles.cardTitle}>
-                      {sesiUtama.namaPraktikum?.trim() || "Praktikum"}
-                    </Text>
-                    <Text style={styles.cardSub}>
-                      {adalahSeri
-                        ? `${jumlahPertemuan} pertemuan berulang · ${labelKelas(sesiUtama.classId)}`
-                        : `${sesiUtama.modul?.trim() || "Sesi tunggal"} · ${labelKelas(sesiUtama.classId)}`}
-                    </Text>
-                    <Text style={styles.cardMeta}>
-                      {adalahSeri ? "Mulai: " : ""}
-                      {teksWaktuSesi(sesiUtama)}
-                    </Text>
-                    <Text style={styles.cardMeta}>
-                      Lab: {sesiUtama.ruangan?.trim() || "Belum diatur"}
-                    </Text>
-                  </View>
-                  {sesiUtama.id ? (
-                    <TouchableOpacity
-                      style={styles.manageBtn}
-                      onPress={() =>
-                        router.navigate({
-                          pathname: "/asisten/[sesiId]",
-                          params: { sesiId: sesiUtama.id! },
-                        })
-                      }
-                    >
-                      <Text style={styles.manageText}>Detail</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
 
-                <View style={styles.cardActions}>
+              {adalahSeri ? (
+                <>
                   <TouchableOpacity
-                    style={styles.editBtn}
-                    onPress={() => {
-                      setEditTargetSesi({ mode: "seri", grup: item });
-                      setFormSesiTerbuka(true);
-                    }}
+                    accessibilityRole="button"
+                    onPress={() => toggleSeriTerbuka(item.key)}
+                    style={styles.expandToggleBtn}
                   >
-                    <Text style={styles.editText}>
-                      {adalahSeri ? `Ubah semua (${jumlahPertemuan})` : "Ubah"}
+                    <Text style={styles.expandToggleText} numberOfLines={1}>
+                      {terbuka
+                        ? "Sembunyikan pertemuan ▴"
+                        : `Lihat ${jumlahPertemuan} pertemuan ▾`}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.deleteBtn}
-                    onPress={() => setHapusTargetSesi({ mode: "seri", grup: item })}
-                  >
-                    <Text style={styles.deleteText}>
-                      {adalahSeri ? `Hapus semua (${jumlahPertemuan})` : "Hapus"}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
 
-                {adalahSeri ? (
-                  <>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      onPress={() => toggleSeriTerbuka(item.key)}
-                      style={styles.expandToggleBtn}
-                    >
-                      <Text style={styles.expandToggleText}>
-                        {terbuka
-                          ? "Sembunyikan daftar pertemuan ▲"
-                          : `Ubah/hapus satuan · Lihat ${jumlahPertemuan} pertemuan ▾`}
-                      </Text>
-                    </TouchableOpacity>
-
-                    {terbuka ? (
-                      <View style={styles.subSessionList}>
-                        {item.daftar.map((s) => (
-                          <View
-                            key={s.id ?? s.modul}
-                            style={styles.subSessionItem}
-                          >
-                            <View style={styles.subSessionTop}>
-                              <Text style={styles.subSessionTitle}>
-                                {s.modul?.trim() ||
-                                  (s.pertemuanKe
-                                    ? `Pertemuan ${s.pertemuanKe}`
-                                    : "Pertemuan")}
-                              </Text>
-                              <StatusSesi status={s.status} />
-                            </View>
-                            <Text style={styles.subSessionMeta}>
-                              {teksWaktuSesi(s)} · {s.ruangan?.trim() || "Lab belum diatur"}
+                  {terbuka ? (
+                    <View style={styles.subSessionList}>
+                      {item.daftar.map((s) => (
+                        <View
+                          key={s.id ?? s.modul}
+                          style={styles.subSessionItem}
+                        >
+                          <View style={styles.subSessionTop}>
+                            <Text style={styles.subSessionTitle}>
+                              {s.modul?.trim() ||
+                                (s.pertemuanKe
+                                  ? `Pertemuan ${s.pertemuanKe}`
+                                  : "Pertemuan")}
                             </Text>
-                            <View style={styles.subSessionActions}>
-                              <TouchableOpacity
-                                style={styles.subEditBtn}
-                                onPress={() => {
-                                  setEditTargetSesi({ mode: "satuan", sesi: s });
-                                  setFormSesiTerbuka(true);
-                                }}
-                              >
-                                <Text style={styles.subEditText}>Ubah ini</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                style={styles.subDeleteBtn}
-                                onPress={() =>
-                                  setHapusTargetSesi({ mode: "satuan", sesi: s })
-                                }
-                              >
-                                <Text style={styles.subDeleteText}>Hapus ini</Text>
-                              </TouchableOpacity>
-                            </View>
+                            <StatusSesi status={s.status} />
                           </View>
-                        ))}
-                      </View>
-                    ) : null}
-                  </>
-                ) : null}
-              </View>
-            );
-          }}
-          ListEmptyComponent={
-            loadingSesi ? (
-              <Loading label="Memuat daftar sesi..." />
-            ) : (
-              <Empty
-                title="Belum ada sesi yang dibuat"
-                description="Tambahkan sesi praktikum agar muncul di sini dan di jadwal mingguan Beranda."
-              />
-            )
-          }
-        />
-      )}
-
-      {formTerbuka ? (
-        <FormKelas
-          key={editKelas?.id ?? "baru"}
-          awal={editKelas}
-          onBatal={() => setFormTerbuka(false)}
-          onSimpan={(input) =>
-            editKelas?.id ? perbaruiKelas(editKelas.id, input) : buatKelas(input)
-          }
-        />
-      ) : null}
+                          <Text style={styles.subSessionMeta}>
+                            {teksWaktuSesi(s)} · {s.ruangan?.trim() || "Lab belum diatur"}
+                          </Text>
+                          <View style={styles.subSessionActions}>
+                            <TouchableOpacity
+                              style={styles.subEditBtn}
+                              onPress={() => {
+                                setEditTargetSesi({ mode: "satuan", sesi: s });
+                                setFormSesiTerbuka(true);
+                              }}
+                            >
+                              <Text style={styles.subEditText}>Ubah ini</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.subDeleteBtn}
+                              onPress={() =>
+                                setHapusTargetSesi({ mode: "satuan", sesi: s })
+                              }
+                            >
+                              <Text style={styles.subDeleteText}>Hapus ini</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+          );
+        }}
+        ListEmptyComponent={
+          loadingSesi ? (
+            <Loading label="Memuat daftar sesi..." />
+          ) : (
+            <Empty
+              title="Belum ada sesi yang dibuat"
+              description="Tambahkan sesi praktikum agar muncul di sini dan di jadwal mingguan Beranda."
+            />
+          )
+        }
+      />
 
       {formSesiTerbuka ? (
         <FormSesi
@@ -538,15 +375,6 @@ export default function KelolaKelasScreen() {
       ) : null}
 
       <KonfirmasiHapus
-        visible={Boolean(kelasDihapus)}
-        judul="Hapus kelas?"
-        pesan={`Kelas ${kelasDihapus?.nama ?? ""} beserta semua sesinya akan dihapus. Tindakan ini tidak dapat dibatalkan.`}
-        memproses={memprosesHapus}
-        onBatal={() => setKelasDihapus(null)}
-        onKonfirmasi={konfirmasiHapus}
-      />
-
-      <KonfirmasiHapus
         visible={Boolean(hapusTargetSesi)}
         judul={
           hapusTargetSesi?.mode === "seri" &&
@@ -568,17 +396,6 @@ export default function KelolaKelasScreen() {
         onBatal={() => setHapusTargetSesi(null)}
         onKonfirmasi={konfirmasiHapusSesi}
       />
-
-      {kelasPeserta ? (
-        <KelolaPeserta
-          visible={Boolean(kelasPeserta)}
-          kelas={kelasPeserta}
-          daftarPraktikan={daftarPraktikan}
-          onBatal={() => setKelasPesertaId(null)}
-          onTambah={(uid) => tambahPeserta(kelasPeserta.id!, uid)}
-          onHapus={(uid) => hapusPeserta(kelasPeserta.id!, uid)}
-        />
-      ) : null}
     </SafeAreaView>
   );
 }
@@ -594,41 +411,33 @@ const styles = StyleSheet.create({
     paddingBottom: 112,
   },
   separator: { height: 16 },
-  header: { marginBottom: 24 },
-  segmentWrap: {
+  header: { marginBottom: 24, gap: 10 },
+  headingRow: {
     flexDirection: "row",
-    backgroundColor: warna.permukaanLembut,
-    borderRadius: 999,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: warna.garis,
-    marginBottom: 18,
-    gap: 4,
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 12,
   },
-  segmentBtn: {
-    flex: 1,
-    minHeight: 42,
+  title: { color: warna.teks, fontSize: 28, lineHeight: 36, fontWeight: "800" },
+  countBadge: {
+    backgroundColor: warna.permukaan,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
+  },
+  countText: { color: warna.utama, fontSize: 12, lineHeight: 18, fontWeight: "700" },
+  helperNote: { color: warna.teksRedup, fontSize: 13, lineHeight: 20 },
+  primaryBtn: {
+    minHeight: 48,
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    backgroundColor: warna.utama,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: 6,
+    alignSelf: "flex-start",
   },
-  segmentBtnActive: {
-    backgroundColor: warna.utama,
-  },
-  segmentText: {
-    color: warna.teksIsi,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  segmentTextActive: {
-    color: warna.utamaTeks,
-  },
-  headingRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 10 },
-  title: { color: warna.teks, fontSize: 28, lineHeight: 36, fontWeight: "800" },
-  countBadge: { backgroundColor: warna.permukaan, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  countText: { color: warna.utama, fontSize: 12, lineHeight: 18, fontWeight: "700" },
-  subtitle: { color: warna.teksRedup, fontSize: 15, lineHeight: 24 },
-  primaryBtn: { minHeight: 48, paddingHorizontal: 20, borderRadius: 999, backgroundColor: warna.utama, alignItems: "center", justifyContent: "center", marginTop: 16, alignSelf: "flex-start" },
+  btnDisabled: { opacity: 0.5 },
   primaryText: { color: warna.utamaTeks, fontSize: 14, fontWeight: "700" },
   card: {
     backgroundColor: warna.kartuKaca,
@@ -638,18 +447,48 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 16,
   },
-  cardHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+  },
   cardInfo: { flex: 1, gap: 4 },
   cardTitle: { color: warna.teks, fontSize: 18, lineHeight: 26, fontWeight: "800" },
   cardSub: { color: warna.teksRedup, fontSize: 14, lineHeight: 22 },
   cardMeta: { color: warna.teksIsi, fontSize: 13, lineHeight: 20 },
-  manageBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: warna.permukaan },
+  manageBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: warna.permukaan,
+  },
   manageText: { color: warna.utama, fontSize: 13, fontWeight: "700" },
   cardActions: { flexDirection: "row", gap: 12 },
-  editBtn: { flex: 1, minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: warna.garis, backgroundColor: warna.kartu, alignItems: "center", justifyContent: "center" },
-  editText: { color: warna.teksIsi, fontSize: 14, fontWeight: "700" },
-  deleteBtn: { flex: 1, minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: warna.errorGaris, backgroundColor: warna.errorLatar, alignItems: "center", justifyContent: "center" },
-  deleteText: { color: warna.error, fontSize: 14, fontWeight: "700" },
+  editBtn: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: warna.garis,
+    backgroundColor: warna.kartu,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  editText: { color: warna.teksIsi, fontSize: 13, fontWeight: "700", textAlign: "center" },
+  deleteBtn: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: warna.errorGaris,
+    backgroundColor: warna.errorLatar,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deleteText: { color: warna.error, fontSize: 13, fontWeight: "700", textAlign: "center" },
   expandToggleBtn: {
     minHeight: 40,
     borderRadius: 14,
@@ -658,13 +497,16 @@ const styles = StyleSheet.create({
     borderColor: warna.garis,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  expandToggleText: { color: warna.utama, fontSize: 13, fontWeight: "700" },
-  subSessionList: {
-    gap: 10,
-    paddingTop: 4,
+  expandToggleText: {
+    color: warna.utama,
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
   },
+  subSessionList: { gap: 10, paddingTop: 4 },
   subSessionItem: {
     backgroundColor: warna.kartu,
     borderWidth: 1,
@@ -704,9 +546,26 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   subDeleteText: { color: warna.error, fontSize: 12, fontWeight: "700" },
-  denied: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
+  denied: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+    gap: 10,
+  },
   deniedTitle: { color: warna.teks, fontSize: 22, fontWeight: "700" },
-  deniedText: { color: warna.teksRedup, fontSize: 15, lineHeight: 24, textAlign: "center" },
-  deniedBtn: { marginTop: 12, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, backgroundColor: warna.utama },
+  deniedText: {
+    color: warna.teksRedup,
+    fontSize: 15,
+    lineHeight: 24,
+    textAlign: "center",
+  },
+  deniedBtn: {
+    marginTop: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: warna.utama,
+  },
   deniedBtnText: { color: warna.utamaTeks, fontWeight: "700" },
 });

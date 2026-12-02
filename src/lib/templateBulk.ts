@@ -1,8 +1,8 @@
 // src/lib/templateBulk.ts
 // Kontrak PM Sprint 4 (SRS-18): generator template CSV unduhan dan parser baris
-// untuk 3 fitur bulk insert TERPISAH (lab per matkul, praktikan ke lab, asprak ke lab).
+// untuk 3 fitur bulk insert TERPISAH (lab per matkul, praktikan ke kelas, asprak ke kelas).
 // Hasil parse dirancang agar siap ditampilkan pada ScrollView interaktif (accept/deny/edit).
-import type { JenisBulkInsert } from "../types";
+import type { JenisBulkInsert, ProfilUser } from "../types";
 import {
   GRACE_PERIOD_DEFAULT_MENIT,
   GRACE_PERIOD_MAKS_MENIT,
@@ -30,7 +30,7 @@ export interface DataBarisLabBulk {
 export interface DataBarisPenggunaBulk {
   nim: string;
   nama: string;
-  email: string;
+  email?: string;
 }
 
 export type DataBarisBulk = DataBarisLabBulk | DataBarisPenggunaBulk;
@@ -65,18 +65,18 @@ const DEFINISI_TEMPLATE: Record<
   },
   praktikan: {
     namaFile: "template-bulk-praktikan.csv",
-    header: ["nim", "nama", "email"],
+    header: ["nim", "nama"],
     contoh: [
-      ["24060124140001", "Budi Santoso", "budi.santoso@students.undip.ac.id"],
-      ["24060124140002", "Siti Aminah", "siti.aminah@students.undip.ac.id"],
+      ["24060124140001", "Budi Santoso"],
+      ["24060124140002", "Siti Aminah"],
     ],
   },
   asprak: {
     namaFile: "template-bulk-asprak.csv",
-    header: ["nim", "nama", "email"],
+    header: ["nim", "nama"],
     contoh: [
-      ["24060122120001", "Andi Pratama", "andi.pratama@students.undip.ac.id"],
-      ["24060122120002", "Dewi Lestari", "dewi.lestari@students.undip.ac.id"],
+      ["24060122120001", "Andi Pratama"],
+      ["24060122120002", "Dewi Lestari"],
     ],
   },
 };
@@ -103,11 +103,12 @@ export function buatTemplateCsv(jenis: JenisBulkInsert): TemplateCsvInfo {
   };
 }
 
-function deteksiPemisah(barisPertama: string): "," | ";" {
+function deteksiPemisah(teks: string): "," | ";" {
+  const contoh = teks.split(/\r?\n/).slice(0, 25).join("\n");
   let koma = 0;
   let titikKoma = 0;
   let dalamKutip = false;
-  for (const ch of barisPertama) {
+  for (const ch of contoh) {
     if (ch === '"') dalamKutip = !dalamKutip;
     else if (!dalamKutip && ch === ",") koma += 1;
     else if (!dalamKutip && ch === ";") titikKoma += 1;
@@ -208,19 +209,33 @@ export function validasiBarisBulk(
   const u = data as DataBarisPenggunaBulk;
   if (!u.nim.trim()) masalah.push("NIM masih kosong.");
   if (!u.nama.trim()) masalah.push("Nama masih kosong.");
-  const email = u.email.trim();
-  if (!email) {
-    masalah.push("Email masih kosong.");
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  const email = (u.email ?? "").trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     masalah.push("Format email tidak valid.");
   }
   return masalah;
 }
 
+function normalisasiHeader(sel: string): string {
+  return sel.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function cariIndeksHeaderKolom(
+  headerNorm: readonly string[],
+  kandidat: readonly string[],
+): number {
+  for (const target of kandidat) {
+    const persis = headerNorm.indexOf(target);
+    if (persis >= 0) return persis;
+  }
+  return -1;
+}
+
 /**
  * Mem-parse isi file CSV menjadi list item siap tampil di ScrollView preview Aslab.
- * Baris bermasalah tetap dimasukkan (dengan `masalah` terisi) agar Aslab bisa mengedit
- * dan melengkapi data kosong atau menolaknya (deny).
+ * Otomatis mencari baris header tabel (mengabaikan baris kop/judul di atas tabel,
+ * seperti ekspor spreadsheet Laboratorium Informatika) dan hanya mengambil kolom
+ * `nim` dan `nama` (+ `email` opsional bila memang ada di header).
  */
 export function parseCsvBulk(
   jenis: JenisBulkInsert,
@@ -229,29 +244,64 @@ export function parseCsvBulk(
   const trimmed = teksCsv.replace(/^\uFEFF/, "").trim();
   if (!trimmed) return [];
 
-  const barisPertama = trimmed.split(/\r?\n/, 1)[0] ?? "";
-  const pemisah = deteksiPemisah(barisPertama);
+  const pemisah = deteksiPemisah(trimmed);
   const semuaBaris = pecahBarisCsv(trimmed, pemisah);
   if (semuaBaris.length === 0) return [];
 
-  const headerLower = semuaBaris[0].map((kolom) => kolom.toLowerCase());
-  const punyaHeader =
-    jenis === "lab"
-      ? headerLower.includes("nama") || headerLower.includes("latitude")
-      : headerLower.includes("nim") || headerLower.includes("email");
+  const KANDIDAT_NIM = ["nim", "nim mahasiswa", "nim praktikan", "nim asprak"];
+  const KANDIDAT_NAMA = [
+    "nama",
+    "nama lengkap",
+    "nama mahasiswa",
+    "nama praktikan",
+    "nama asprak",
+  ];
+  const KANDIDAT_EMAIL = ["email", "e-mail", "alamat email"];
+
+  let indeksHeader = -1;
+  for (let r = 0; r < semuaBaris.length; r += 1) {
+    const norm = semuaBaris[r].map(normalisasiHeader);
+    if (jenis === "lab") {
+      const punyaNama = norm.includes("nama");
+      const punyaGeo = norm.includes("latitude") || norm.includes("gedung");
+      if (punyaNama && punyaGeo) {
+        indeksHeader = r;
+        break;
+      }
+    } else {
+      const idxNim = cariIndeksHeaderKolom(norm, KANDIDAT_NIM);
+      const idxNama = cariIndeksHeaderKolom(norm, KANDIDAT_NAMA);
+      if (idxNim >= 0 && idxNama >= 0) {
+        indeksHeader = r;
+        break;
+      }
+      if (r === 0 && (idxNim >= 0 || cariIndeksHeaderKolom(norm, KANDIDAT_EMAIL) >= 0)) {
+        indeksHeader = r;
+        break;
+      }
+    }
+  }
+
+  const punyaHeader = indeksHeader >= 0;
+  const headerNorm = punyaHeader
+    ? semuaBaris[indeksHeader].map(normalisasiHeader)
+    : [];
 
   const indeksKolom = (namaKolom: string, fallbackIdx: number): number => {
     if (!punyaHeader) return fallbackIdx;
-    const idx = headerLower.indexOf(namaKolom.toLowerCase());
+    const idx = headerNorm.indexOf(namaKolom.toLowerCase());
     return idx >= 0 ? idx : fallbackIdx;
   };
 
-  const mulaiBaris = punyaHeader ? 1 : 0;
+  const idxNim = punyaHeader ? cariIndeksHeaderKolom(headerNorm, KANDIDAT_NIM) : 0;
+  const idxNama = punyaHeader ? cariIndeksHeaderKolom(headerNorm, KANDIDAT_NAMA) : 1;
+  const idxEmail = punyaHeader ? cariIndeksHeaderKolom(headerNorm, KANDIDAT_EMAIL) : -1;
+
+  const mulaiBaris = punyaHeader ? indeksHeader + 1 : 0;
   const hasil: BarisBulkItem[] = [];
 
   for (let i = mulaiBaris; i < semuaBaris.length; i += 1) {
     const row = semuaBaris[i];
-    const nomorBaris = i + 1;
 
     if (jenis === "lab") {
       const data: DataBarisLabBulk = {
@@ -265,6 +315,10 @@ export function parseCsvBulk(
         nominalDenda:
           row[indeksKolom("nominalDenda", 6)] || String(NOMINAL_DENDA_DEFAULT),
       };
+      if (!data.nama.trim() && !data.gedung.trim() && !data.latitude.trim()) {
+        continue;
+      }
+      const nomorBaris = hasil.length + 1;
       const masalah = validasiBarisBulk("lab", data);
       hasil.push({
         id: `lab-${nomorBaris}`,
@@ -274,11 +328,26 @@ export function parseCsvBulk(
         masalah,
       });
     } else {
+      const nimNilai = (idxNim >= 0 ? row[idxNim] : row[0]) ?? "";
+      const namaNilai = (idxNama >= 0 ? row[idxNama] : row[1]) ?? "";
+      const emailNilai =
+        idxEmail >= 0
+          ? (row[idxEmail] ?? "")
+          : !punyaHeader && row[2]
+            ? row[2]
+            : "";
+
+      // Abaikan baris kosong / pemisah yang tidak memiliki NIM maupun Nama
+      if (!nimNilai.trim() && !namaNilai.trim() && !emailNilai.trim()) {
+        continue;
+      }
+
       const data: DataBarisPenggunaBulk = {
-        nim: row[indeksKolom("nim", 0)] ?? "",
-        nama: row[indeksKolom("nama", 1)] ?? "",
-        email: row[indeksKolom("email", 2)] ?? "",
+        nim: nimNilai,
+        nama: namaNilai,
+        ...(idxEmail >= 0 || emailNilai ? { email: emailNilai } : {}),
       };
+      const nomorBaris = hasil.length + 1;
       const masalah = validasiBarisBulk(jenis, data);
       hasil.push({
         id: `${jenis}-${nomorBaris}`,
@@ -291,4 +360,36 @@ export function parseCsvBulk(
   }
 
   return hasil;
+}
+
+/**
+ * Mencocokkan 1 baris CSV (`nim`, `nama`, opsional `email`) ke daftar akun Firestore:
+ * prioritas 1: NIM cocok persis; prioritas 2: Email cocok (bila diisi);
+ * prioritas 3: Nama lengkap cocok (case-insensitive).
+ */
+export function cocokkanPenggunaBulk(
+  baris: DataBarisPenggunaBulk,
+  daftarPengguna: readonly ProfilUser[],
+): ProfilUser | null {
+  const nimTarget = baris.nim.trim();
+  const namaTarget = baris.nama.trim().toLowerCase();
+  const emailTarget = (baris.email ?? "").trim().toLowerCase();
+
+  if (nimTarget) {
+    const cocokNim = daftarPengguna.find((u) => (u.nim ?? "").trim() === nimTarget);
+    if (cocokNim) return cocokNim;
+  }
+  if (emailTarget) {
+    const cocokEmail = daftarPengguna.find(
+      (u) => (u.email ?? "").trim().toLowerCase() === emailTarget,
+    );
+    if (cocokEmail) return cocokEmail;
+  }
+  if (namaTarget) {
+    const cocokNama = daftarPengguna.find(
+      (u) => (u.nama ?? "").trim().toLowerCase() === namaTarget,
+    );
+    if (cocokNama) return cocokNama;
+  }
+  return null;
 }

@@ -1,5 +1,6 @@
 // src/hooks/useKelas.ts
-// Kelas (CRUD) + pengelolaan peserta — milik Ilham (SRS-02).
+// Pengelolaan kelas (CRUD) & penugasan asprak/praktikan oleh Aslab,
+// serta pembacaan kelas tanggung jawab Asprak secara real-time.
 import { useEffect, useMemo, useState } from "react";
 import {
   addDoc,
@@ -21,11 +22,50 @@ import { auth, db } from "../lib/firebase";
 import { pesanError } from "../lib/errors";
 import type { Kelas, ProfilUser } from "../types";
 
+/** Mengembalikan daftar UID asprak unik pada suatu kelas (mendukung `asistenUids` & `asistenUid` lama). */
+export function daftarAsprakKelas(
+  kelas: Pick<Kelas, "asistenUid" | "asistenUids"> | null | undefined,
+): string[] {
+  if (!kelas) return [];
+  const hasil = new Set<string>();
+  if (Array.isArray(kelas.asistenUids)) {
+    for (const id of kelas.asistenUids) {
+      if (typeof id === "string" && id.trim()) hasil.add(id.trim());
+    }
+  }
+  if (typeof kelas.asistenUid === "string" && kelas.asistenUid.trim()) {
+    hasil.add(kelas.asistenUid.trim());
+  }
+  return [...hasil];
+}
+
+/** Apakah UID asprak ditugaskan pada kelas tersebut. */
+export function asistenPunyaAksesKelas(
+  kelas: Pick<Kelas, "asistenUid" | "asistenUids"> | null | undefined,
+  uid: string | null | undefined,
+): boolean {
+  if (!kelas || !uid) return false;
+  return daftarAsprakKelas(kelas).includes(uid);
+}
+
+async function pastikanPenggunaAslab(): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) {
+    throw new Error("Silakan masuk sebagai Aslab terlebih dahulu.");
+  }
+  const snap = await getDoc(doc(db, "users", uid));
+  const data = snap.data() as ProfilUser | undefined;
+  if (!snap.exists() || data?.role !== "ASLAB") {
+    throw new Error("Hanya Aslab yang dapat mengelola kelas dan distribusi peserta.");
+  }
+  return uid;
+}
+
 /**
  * Daftar kelas real-time.
- * Jika `semua === false` (default), maka hanya menampilkan kelas milik asisten
- * yang sedang login (`asistenUid === uidAktif`).
- * Jika `semua === true` (mis. untuk Peta Laboratorium bersama), seluruh kelas dikembalikan.
+ * Jika `semua === false` (default), hanya menampilkan kelas yang ditugaskan kepada asprak
+ * yang sedang login (`asistenUid` atau ada di `asistenUids`).
+ * Jika `semua === true` (untuk Aslab dan Peta Laboratorium), seluruh kelas dikembalikan.
  */
 export function useDaftarKelas(opsi?: { semua?: boolean }) {
   const semua = opsi?.semua ?? false;
@@ -55,7 +95,7 @@ export function useDaftarKelas(opsi?: { semua?: boolean }) {
 
   const kelas = useMemo(() => {
     if (semua || !uidAktif) return kelasRaw;
-    return kelasRaw.filter((k) => k.asistenUid === uidAktif);
+    return kelasRaw.filter((k) => asistenPunyaAksesKelas(k, uidAktif));
   }, [kelasRaw, semua, uidAktif]);
 
   const mapKelas = useMemo(() => {
@@ -70,16 +110,18 @@ export function useDaftarKelas(opsi?: { semua?: boolean }) {
 export async function buatKelas(input: {
   nama: string;
   kode: string;
+  asistenUids?: string[];
 }): Promise<string> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) {
-    throw new Error("Silakan masuk sebagai asisten terlebih dahulu.");
-  }
+  await pastikanPenggunaAslab();
+  const asistenUids = [
+    ...new Set((input.asistenUids ?? []).map((id) => id.trim()).filter(Boolean)),
+  ];
   const ref = await addDoc(collection(db, "classes"), {
     nama: input.nama.trim(),
     kode: input.kode.trim(),
     pesertaUids: [],
-    asistenUid: uid,
+    asistenUids,
+    asistenUid: asistenUids[0] ?? null,
   });
   return ref.id;
 }
@@ -88,17 +130,11 @@ export async function perbaruiKelas(
   id: string,
   input: { nama: string; kode: string },
 ): Promise<void> {
-  const uid = auth.currentUser?.uid;
-  const kelasSnap = await getDoc(doc(db, "classes", id));
-  const kelasData = kelasSnap.data() as Kelas | undefined;
-  if (kelasData?.asistenUid && kelasData.asistenUid !== uid) {
-    throw new Error("Anda hanya dapat mengubah kelas yang Anda buat sendiri.");
-  }
+  await pastikanPenggunaAslab();
   const nama = input.nama.trim();
   await updateDoc(doc(db, "classes", id), {
     nama,
     kode: input.kode.trim(),
-    asistenUid: kelasData?.asistenUid ?? uid ?? null,
   });
   const sesiSnap = await getDocs(
     query(collection(db, "sessions"), where("classId", "==", id)),
@@ -110,14 +146,9 @@ export async function perbaruiKelas(
   }
 }
 
-/** Hapus kelas beserta semua sesinya (dan presensi sesi). */
+/** Hapus kelas beserta semua sesinya (dan presensi sesi). Khusus Aslab. */
 export async function hapusKelas(id: string): Promise<void> {
-  const uid = auth.currentUser?.uid;
-  const kelasSnap = await getDoc(doc(db, "classes", id));
-  const kelasData = kelasSnap.data() as Kelas | undefined;
-  if (kelasData?.asistenUid && kelasData.asistenUid !== uid) {
-    throw new Error("Anda hanya dapat menghapus kelas yang Anda buat sendiri.");
-  }
+  await pastikanPenggunaAslab();
   const sesiSnap = await getDocs(
     query(collection(db, "sessions"), where("classId", "==", id)),
   );
@@ -127,7 +158,6 @@ export async function hapusKelas(id: string): Promise<void> {
   await deleteDoc(doc(db, "classes", id));
 }
 
-// helper internal: hapus sesi + subkoleksi attendance (dipanggil hapusKelas)
 async function hapusSesiDalam(sesiId: string): Promise<void> {
   try {
     const attSnap = await getDocs(
@@ -149,13 +179,14 @@ export async function tambahPeserta(
   kelasId: string,
   uid: string,
 ): Promise<void> {
-  if (!uid || auth.currentUser?.uid === uid) {
-    throw new Error("Asisten tidak dapat masuk atau menjadi peserta di kelas yang dikelolanya.");
+  await pastikanPenggunaAslab();
+  if (!uid) {
+    throw new Error("Identitas praktikan tidak valid.");
   }
   const userSnap = await getDoc(doc(db, "users", uid));
   const data = userSnap.data() as ProfilUser | undefined;
-  if (!userSnap.exists() || data?.role === "ASISTEN") {
-    throw new Error("Akun asisten tidak dapat ditambahkan sebagai peserta kelas/sesi.");
+  if (!userSnap.exists() || data?.role !== "PRAKTIKAN") {
+    throw new Error("Hanya akun praktikan yang dapat ditambahkan sebagai peserta kelas.");
   }
   await updateDoc(doc(db, "classes", kelasId), {
     pesertaUids: arrayUnion(uid),
@@ -166,7 +197,48 @@ export async function hapusPeserta(
   kelasId: string,
   uid: string,
 ): Promise<void> {
+  await pastikanPenggunaAslab();
   await updateDoc(doc(db, "classes", kelasId), {
     pesertaUids: arrayRemove(uid),
+  });
+}
+
+/** Menugaskan Asprak (`ASISTEN`) ke dalam kelas. Khusus Aslab. */
+export async function tambahAsprakKelas(
+  kelasId: string,
+  uid: string,
+): Promise<void> {
+  await pastikanPenggunaAslab();
+  if (!uid) {
+    throw new Error("Identitas asprak tidak valid.");
+  }
+  const [userSnap, kelasSnap] = await Promise.all([
+    getDoc(doc(db, "users", uid)),
+    getDoc(doc(db, "classes", kelasId)),
+  ]);
+  const userData = userSnap.data() as ProfilUser | undefined;
+  if (!userSnap.exists() || userData?.role !== "ASISTEN") {
+    throw new Error("Hanya akun Asprak (Asisten) yang dapat ditugaskan ke kelas.");
+  }
+  const kelasData = kelasSnap.data() as Kelas | undefined;
+  const gabungan = [...new Set([...daftarAsprakKelas(kelasData), uid])];
+  await updateDoc(doc(db, "classes", kelasId), {
+    asistenUids: gabungan,
+    asistenUid: gabungan[0] ?? null,
+  });
+}
+
+/** Melepas penugasan Asprak dari kelas. Khusus Aslab. */
+export async function hapusAsprakKelas(
+  kelasId: string,
+  uid: string,
+): Promise<void> {
+  await pastikanPenggunaAslab();
+  const kelasSnap = await getDoc(doc(db, "classes", kelasId));
+  const kelasData = kelasSnap.data() as Kelas | undefined;
+  const sisa = daftarAsprakKelas(kelasData).filter((id) => id !== uid);
+  await updateDoc(doc(db, "classes", kelasId), {
+    asistenUids: sisa,
+    asistenUid: sisa[0] ?? null,
   });
 }

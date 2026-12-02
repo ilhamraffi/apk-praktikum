@@ -122,6 +122,13 @@ test("SRS-22/23: utilitas pembayaran memformat waktu Midtrans, metode, urutan, r
   assert.equal(util.formatMetodePembayaran("bank_transfer"), "Transfer Bank (VA)");
   assert.equal(util.formatMetodePembayaran(null), "Belum dipilih");
 
+  assert.equal(
+    util.formatOrderIdRingkas("HL-PTGVHF0c0HEZTcivn1ML_9uz-1796120570479"),
+    "HL-PTGV…570479",
+  );
+  assert.equal(util.formatOrderIdRingkas("HL-12345"), "HL-12345");
+  assert.equal(util.formatOrderIdRingkas(null), "-");
+
   assert.equal(util.infoStatusTagihan("pending").bisaBayar, true);
   assert.equal(util.infoStatusTagihan("failed").bisaBayar, true);
   assert.equal(util.infoStatusTagihan("success").bisaBayar, false);
@@ -387,7 +394,7 @@ test("Layar denda, detail denda, dan riwayat pembayaran dibatasi praktikan serta
   const detailPending = loadSource("src/app/praktikan/denda/[fineId].tsx", ctxPending.mocksDenda).default();
   assert.match(textOf(detailPending), /Lanjutkan pembayaran Midtrans/);
   assert.match(textOf(detailPending), /Buat transaksi baru/);
-  assert.match(textOf(detailPending), /tidak mengubah status kehadiranmu/);
+  assert.match(textOf(detailPending), /Denda tidak mempengaruhi status kehadiran/);
 
   // Detail denda lunas: tidak menampilkan tombol bayar, tampil status lunas
   const ctxLunas = baseMocks({ fineId: "sesi-2_uid-a" });

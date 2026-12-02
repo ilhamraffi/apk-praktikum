@@ -14,6 +14,14 @@ export function teksIzin(nilai: unknown, pengganti: string): string {
   return typeof nilai === "string" && nilai.trim() ? nilai.trim() : pengganti;
 }
 
+/** Memendekkan tampilan UID / ID sesi panjang agar rapi (data asli di Firestore tetap utuh). */
+export function ringkasIdIzin(nilai: unknown, pengganti = "-"): string {
+  const bersih = teksIzin(nilai, "");
+  if (!bersih) return pengganti;
+  if (bersih.length <= 12) return bersih;
+  return `${bersih.slice(0, 5)}…${bersih.slice(-4)}`;
+}
+
 /** Validasi batas baca agar dokumen rusak tidak menjadi keputusan atau crash JSX. */
 export function bacaPengajuanIzin(id: string, nilai: unknown): PengajuanIzin & { id: string } {
   const data = nilai as Partial<PengajuanIzin> | undefined;

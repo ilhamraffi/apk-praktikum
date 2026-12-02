@@ -1,3 +1,7 @@
+// src/app/aslab/bulk.tsx
+// Bulk & Single Insert Aslab: Lab per mata kuliah, Praktikan ke kelas, dan Asprak ke kelas.
+// Mendukung file CSV 2 kolom (`nim`, `nama`) maupun 3 kolom (`nim`, `nama`, `email`).
+import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import {
   Alert,
@@ -14,12 +18,24 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { addDoc, arrayUnion, collection, doc, getDocs, query, serverTimestamp, updateDoc, where } from "@react-native-firebase/firestore";
+import {
+  addDoc,
+  arrayUnion,
+  collection,
+  doc,
+  getDocs,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+} from "@react-native-firebase/firestore";
 import { useAuth } from "../../context/AuthContext";
-import { useDaftarLab } from "../../hooks/useLab";
+import { DropdownPilihan } from "../../components/shared/DropdownPilihan";
+import { daftarAsprakKelas, useDaftarKelas } from "../../hooks/useKelas";
 import { db } from "../../lib/firebase";
 import {
   buatTemplateCsv,
+  cocokkanPenggunaBulk,
   parseCsvBulk,
   validasiBarisBulk,
   type BarisBulkItem,
@@ -27,13 +43,13 @@ import {
   type DataBarisLabBulk,
   type DataBarisPenggunaBulk,
 } from "../../lib/templateBulk";
-import type { JenisBulkInsert } from "../../types";
 import { radius, warna } from "../../theme";
+import type { JenisBulkInsert, ProfilUser } from "../../types";
 
 const JENIS: { value: JenisBulkInsert; label: string }[] = [
   { value: "lab", label: "Lab per mata kuliah" },
-  { value: "praktikan", label: "Praktikan ke lab" },
-  { value: "asprak", label: "Asprak ke lab" },
+  { value: "praktikan", label: "Praktikan ke kelas" },
+  { value: "asprak", label: "Asprak ke kelas" },
 ];
 
 const LABEL_KOLOM: Record<string, string> = {
@@ -45,7 +61,7 @@ const LABEL_KOLOM: Record<string, string> = {
   gracePeriodMenit: "Grace period (menit)",
   nominalDenda: "Nominal denda (Rp)",
   nim: "NIM",
-  email: "Email",
+  email: "Email (opsional)",
 };
 
 function labelKolomBulk(key: string): string {
@@ -66,25 +82,39 @@ function keyboardUntukKolom(key: string) {
 }
 
 export default function BulkAslabScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { role, loading } = useAuth();
-  const { lab: daftarLab, loading: loadingLab } = useDaftarLab();
+  const { kelas: daftarKelas, mapKelas, loading: loadingKelas } = useDaftarKelas({
+    semua: true,
+  });
   const [jenis, setJenis] = useState<JenisBulkInsert>("lab");
   const [baris, setBaris] = useState<BarisBulkItem[]>([]);
   const [mataKuliah, setMataKuliah] = useState("");
-  const [targetLabId, setTargetLabId] = useState("");
+  const [targetKelasId, setTargetKelasId] = useState("");
   const [pesan, setPesan] = useState("");
   const [memproses, setMemproses] = useState(false);
 
   if (loading) return null;
-  if (role !== "ASLAB") return <SafeAreaView style={styles.page}><Text style={styles.title}>Akses ditolak</Text></SafeAreaView>;
+  if (role !== "ASLAB") {
+    return (
+      <SafeAreaView style={styles.page}>
+        <Text style={styles.title}>Akses ditolak</Text>
+      </SafeAreaView>
+    );
+  }
 
   const unduhTemplate = async () => {
     try {
       const template = buatTemplateCsv(jenis);
       const uri = `${FileSystem.cacheDirectory}${template.namaFile}`;
-      await FileSystem.writeAsStringAsync(uri, template.konten, { encoding: FileSystem.EncodingType.UTF8 });
-      await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: template.namaFile });
+      await FileSystem.writeAsStringAsync(uri, template.konten, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      await Sharing.shareAsync(uri, {
+        mimeType: "text/csv",
+        dialogTitle: template.namaFile,
+      });
     } catch (error) {
       setPesan(error instanceof Error ? error.message : "Template gagal dibuat.");
     }
@@ -93,16 +123,27 @@ export default function BulkAslabScreen() {
   const pilihFile = async () => {
     setPesan("");
     const hasil = await DocumentPicker.getDocumentAsync({
-      type: "text/csv",
+      type: [
+        "text/csv",
+        "text/comma-separated-values",
+        "application/csv",
+        "text/plain",
+        "*/*",
+      ],
       copyToCacheDirectory: true,
       multiple: false,
     });
     if (hasil.canceled) return;
     try {
       const asset = hasil.assets[0];
-      const teks = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.UTF8 });
-      setBaris(parseCsvBulk(jenis, teks));
-      if (!teks.trim()) setPesan("File CSV kosong.");
+      const teks = await FileSystem.readAsStringAsync(asset.uri, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      const hasilParse = parseCsvBulk(jenis, teks);
+      setBaris(hasilParse);
+      if (!teks.trim() || hasilParse.length === 0) {
+        setPesan("File CSV kosong atau tidak memiliki baris data.");
+      }
     } catch (error) {
       setPesan(error instanceof Error ? error.message : "File CSV tidak dapat dibaca.");
     }
@@ -124,7 +165,6 @@ export default function BulkAslabScreen() {
         : {
             nim: "",
             nama: "",
-            email: "",
           };
     const masalah = validasiBarisBulk(jenis, dataBaru);
     setBaris((prev) => [
@@ -165,9 +205,13 @@ export default function BulkAslabScreen() {
   };
 
   const toggleTerima = (item: BarisBulkItem) => {
-    setBaris((prev) => prev.map((row) => row.id === item.id
-      ? { ...row, diterima: !row.diterima && row.masalah.length === 0 }
-      : row));
+    setBaris((prev) =>
+      prev.map((row) =>
+        row.id === item.id
+          ? { ...row, diterima: !row.diterima && row.masalah.length === 0 }
+          : row,
+      ),
+    );
   };
 
   const simpan = async () => {
@@ -180,8 +224,8 @@ export default function BulkAslabScreen() {
       setPesan("Masukkan nama mata kuliah terlebih dahulu.");
       return;
     }
-    if ((jenis === "praktikan" || jenis === "asprak") && !targetLabId.trim()) {
-      setPesan("Pilih laboratorium tujuan terlebih dahulu.");
+    if ((jenis === "praktikan" || jenis === "asprak") && !targetKelasId.trim()) {
+      setPesan("Pilih kelas tujuan terlebih dahulu.");
       return;
     }
 
@@ -208,30 +252,63 @@ export default function BulkAslabScreen() {
             diubahPada: serverTimestamp(),
           });
         }
+        setPesan(`${diterima.length} laboratorium berhasil disimpan.`);
+        setBaris([]);
+        Alert.alert("Berhasil", `${diterima.length} laboratorium berhasil disimpan.`);
       } else {
+        const roleTarget = jenis === "praktikan" ? "PRAKTIKAN" : "ASISTEN";
+        const labelPeran = jenis === "praktikan" ? "Praktikan" : "Asprak";
+        const usersSnap = await getDocs(
+          query(collection(db, "users"), where("role", "==", roleTarget)),
+        );
+        const daftarPengguna: ProfilUser[] = usersSnap.docs.map(
+          (d) => ({ ...d.data(), uid: d.id }) as ProfilUser,
+        );
+
+        const cocokUids: string[] = [];
+        const tidakDitemukan: string[] = [];
+
         for (const item of diterima) {
           const u = item.data as DataBarisPenggunaBulk;
-          const penggunaSnap = await getDocs(
-            query(collection(db, "users"), where("nim", "==", u.nim.trim())),
-          );
-          const pengguna = penggunaSnap.docs.find((docUser) => {
-            const data = docUser.data();
-            return jenis === "praktikan"
-              ? data.role === "PRAKTIKAN"
-              : data.role === "ASISTEN";
-          });
-          if (!pengguna) {
-            throw new Error(`${u.nama} (${u.nim}) belum terdaftar dengan peran ${jenis === "praktikan" ? "Praktikan" : "Asprak"}.`);
+          const pengguna = cocokkanPenggunaBulk(u, daftarPengguna);
+          if (!pengguna?.uid) {
+            tidakDitemukan.push(`${u.nama.trim()} (${u.nim.trim()})`);
+          } else if (!cocokUids.includes(pengguna.uid)) {
+            cocokUids.push(pengguna.uid);
           }
-          const field = jenis === "praktikan" ? "praktikanUids" : "asprakUids";
-          await updateDoc(doc(db, "labs", targetLabId.trim()), {
-            [field]: arrayUnion(pengguna.id),
+        }
+
+        if (tidakDitemukan.length > 0) {
+          throw new Error(
+            `${labelPeran} belum terdaftar di sistem: ${tidakDitemukan.join(", ")}.`,
+          );
+        }
+
+        const kelasRef = doc(db, "classes", targetKelasId.trim());
+        const kelasTujuan = mapKelas.get(targetKelasId.trim());
+
+        if (jenis === "praktikan") {
+          await updateDoc(kelasRef, {
+            pesertaUids: arrayUnion(...cocokUids),
+          });
+        } else {
+          const gabunganAsprak = [
+            ...new Set([...daftarAsprakKelas(kelasTujuan), ...cocokUids]),
+          ];
+          await updateDoc(kelasRef, {
+            asistenUids: gabunganAsprak,
+            asistenUid: gabunganAsprak[0] ?? null,
           });
         }
+
+        const namaKelas = kelasTujuan
+          ? `${kelasTujuan.nama} (${kelasTujuan.kode})`
+          : "kelas terpilih";
+        const ringkas = `${cocokUids.length} ${labelPeran.toLowerCase()} berhasil dimasukkan ke ${namaKelas}.`;
+        setPesan(ringkas);
+        setBaris([]);
+        Alert.alert("Berhasil", ringkas);
       }
-      setPesan(`${diterima.length} baris berhasil disimpan.`);
-      setBaris([]);
-      Alert.alert("Berhasil", `${diterima.length} baris bulk berhasil disimpan.`);
     } catch (error) {
       setPesan(error instanceof Error ? error.message : "Gagal menyimpan bulk.");
     } finally {
@@ -258,11 +335,30 @@ export default function BulkAslabScreen() {
           <Text style={styles.title}>Bulk Insert</Text>
           <View style={styles.segment}>
             {JENIS.map((item) => (
-              <TouchableOpacity key={item.value} onPress={() => { setJenis(item.value); setBaris([]); setPesan(""); }} style={[styles.segmentButton, jenis === item.value && styles.segmentActive]}>
-                <Text style={[styles.segmentText, jenis === item.value && styles.segmentTextActive]}>{item.label}</Text>
+              <TouchableOpacity
+                key={item.value}
+                onPress={() => {
+                  setJenis(item.value);
+                  setBaris([]);
+                  setPesan("");
+                }}
+                style={[
+                  styles.segmentButton,
+                  jenis === item.value && styles.segmentActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    jenis === item.value && styles.segmentTextActive,
+                  ]}
+                >
+                  {item.label}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
+
           {jenis === "lab" ? (
             <View style={styles.field}>
               <Text style={styles.label}>Mata kuliah</Text>
@@ -280,61 +376,66 @@ export default function BulkAslabScreen() {
             </View>
           ) : (
             <View style={styles.field}>
-              <Text style={styles.label}>Laboratorium tujuan</Text>
-              {loadingLab ? (
-                <Text style={styles.helperText}>Memuat daftar laboratorium...</Text>
-              ) : daftarLab.length === 0 ? (
-                <Text style={styles.helperText}>
-                  Belum ada laboratorium. Tambahkan lab terlebih dahulu.
-                </Text>
-              ) : (
-                <View style={styles.labChipWrap}>
-                  {daftarLab.map((itemLab) => {
-                    const idLab = itemLab.id ?? "";
-                    const terpilih = targetLabId === idLab;
-                    return (
-                      <TouchableOpacity
-                        key={idLab}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: terpilih }}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          setTargetLabId(idLab);
-                          setPesan("");
-                        }}
-                        style={[
-                          styles.labChip,
-                          terpilih && styles.labChipActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.labChipText,
-                            terpilih && styles.labChipTextActive,
-                          ]}
-                        >
-                          {itemLab.nama}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+              <Text style={styles.label}>Kelas tujuan</Text>
+              <Text style={styles.helperText}>
+                CSV cukup berisi kolom NIM dan Nama. Akun dicocokkan berdasarkan NIM (atau nama).
+              </Text>
+              {loadingKelas ? (
+                <Text style={styles.helperText}>Memuat daftar kelas...</Text>
+              ) : daftarKelas.length === 0 ? (
+                <View style={styles.emptyKelasWrap}>
+                  <Text style={styles.helperText}>
+                    Belum ada kelas. Buat kelas dulu di menu Lab → Kelas.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.buatKelasBtn}
+                    onPress={() => router.push("/aslab/lab?tab=kelas" as Href)}
+                  >
+                    <Text style={styles.buatKelasText}>Buka kelola kelas</Text>
+                  </TouchableOpacity>
                 </View>
+              ) : (
+                <DropdownPilihan
+                  nilai={targetKelasId}
+                  placeholder="Pilih kelas praktikum tujuan"
+                  accessibilityLabel="Pilih kelas praktikum tujuan"
+                  opsi={daftarKelas
+                    .filter((itemKelas) => Boolean(itemKelas.id))
+                    .map((itemKelas) => ({
+                      value: itemKelas.id!,
+                      label: `${itemKelas.nama} (${itemKelas.kode})`,
+                    }))}
+                  onPilih={(idKelas) => {
+                    setTargetKelasId(idKelas);
+                    setPesan("");
+                  }}
+                />
               )}
             </View>
           )}
+
           <View style={styles.actions}>
-            <TouchableOpacity onPress={unduhTemplate} style={styles.secondary}><Text style={styles.secondaryText}>Unduh template</Text></TouchableOpacity>
-            <TouchableOpacity onPress={pilihFile} style={styles.primary}><Text style={styles.primaryText}>Pilih CSV</Text></TouchableOpacity>
+            <TouchableOpacity onPress={unduhTemplate} style={styles.secondary}>
+              <Text style={styles.secondaryText}>Unduh template</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={pilihFile} style={styles.primary}>
+              <Text style={styles.primaryText}>Pilih CSV</Text>
+            </TouchableOpacity>
           </View>
+
           <TouchableOpacity
             accessibilityRole="button"
             activeOpacity={0.8}
             onPress={tambahBarisManual}
             style={styles.manualBtn}
           >
-            <Text style={styles.manualBtnText}>+ Tambah baris manual (Single Insert)</Text>
+            <Text style={styles.manualBtnText}>
+              + Tambah baris manual (Single Insert)
+            </Text>
           </TouchableOpacity>
+
           {pesan ? <Text style={styles.message}>{pesan}</Text> : null}
+
           {baris.map((item) => {
             const adaMasalah = item.masalah.length > 0;
             const diterima = item.diterima && !adaMasalah;
@@ -352,7 +453,10 @@ export default function BulkAslabScreen() {
                   <View style={styles.rowHeaderActions}>
                     <TouchableOpacity
                       accessibilityRole="checkbox"
-                      accessibilityState={{ checked: diterima, disabled: adaMasalah }}
+                      accessibilityState={{
+                        checked: diterima,
+                        disabled: adaMasalah,
+                      }}
                       accessibilityLabel={`Baris ${item.nomorBaris} ${diterima ? "diterima" : "tidak diterima"}`}
                       activeOpacity={0.75}
                       disabled={adaMasalah}
@@ -370,7 +474,9 @@ export default function BulkAslabScreen() {
                           adaMasalah && styles.checkboxBoxDisabled,
                         ]}
                       >
-                        {diterima ? <Text style={styles.checkboxMark}>✓</Text> : null}
+                        {diterima ? (
+                          <Text style={styles.checkboxMark}>✓</Text>
+                        ) : null}
                       </View>
                       <Text
                         style={[
@@ -401,8 +507,10 @@ export default function BulkAslabScreen() {
                   <View key={key} style={styles.field}>
                     <Text style={styles.label}>{labelKolomBulk(key)}</Text>
                     <TextInput
-                      value={String(value)}
-                      onChangeText={(next) => ubahBaris(item.id, { ...item.data, [key]: next })}
+                      value={String(value ?? "")}
+                      onChangeText={(next) =>
+                        ubahBaris(item.id, { ...item.data, [key]: next })
+                      }
                       keyboardType={keyboardUntukKolom(key)}
                       autoCapitalize={key === "email" ? "none" : "sentences"}
                       autoCorrect={false}
@@ -410,10 +518,13 @@ export default function BulkAslabScreen() {
                     />
                   </View>
                 ))}
-                {adaMasalah ? <Text style={styles.error}>{item.masalah.join(" ")}</Text> : null}
+                {adaMasalah ? (
+                  <Text style={styles.error}>{item.masalah.join(" ")}</Text>
+                ) : null}
               </View>
             );
           })}
+
           {baris.length > 0 ? (
             <TouchableOpacity
               disabled={memproses || jumlahDiterima === 0}
@@ -439,34 +550,58 @@ export default function BulkAslabScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: warna.latar },
   flex: { flex: 1 },
-  content: { width: "100%", maxWidth: 640, alignSelf: "center", padding: 20, paddingBottom: 120, gap: 12 },
+  content: {
+    width: "100%",
+    maxWidth: 640,
+    alignSelf: "center",
+    padding: 20,
+    paddingBottom: 120,
+    gap: 12,
+  },
   title: { color: warna.teks, fontSize: 28, fontWeight: "800" },
   segment: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  segmentButton: { minHeight: 42, paddingHorizontal: 12, borderRadius: radius.pil, borderWidth: 1, borderColor: warna.garis, justifyContent: "center" },
-  segmentActive: { backgroundColor: warna.utama, borderColor: warna.utama },
-  segmentText: { color: warna.utama, fontSize: 12, fontWeight: "700" },
-  segmentTextActive: { color: warna.utamaTeks },
-  helperText: { color: warna.teksRedup, fontSize: 13 },
-  labChipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 },
-  labChip: {
-    minHeight: 40,
-    paddingHorizontal: 14,
+  segmentButton: {
+    minHeight: 42,
+    paddingHorizontal: 12,
     borderRadius: radius.pil,
     borderWidth: 1,
     borderColor: warna.garis,
-    backgroundColor: warna.kartu,
+    justifyContent: "center",
+  },
+  segmentActive: { backgroundColor: warna.utama, borderColor: warna.utama },
+  segmentText: { color: warna.utama, fontSize: 12, fontWeight: "700" },
+  segmentTextActive: { color: warna.utamaTeks },
+  helperText: { color: warna.teksRedup, fontSize: 13, lineHeight: 19 },
+  emptyKelasWrap: { gap: 8, marginTop: 4 },
+  buatKelasBtn: {
+    alignSelf: "flex-start",
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pil,
+    backgroundColor: warna.permukaan,
     alignItems: "center",
     justifyContent: "center",
   },
-  labChipActive: {
-    backgroundColor: warna.utama,
-    borderColor: warna.utama,
-  },
-  labChipText: { color: warna.utama, fontSize: 13, fontWeight: "700" },
-  labChipTextActive: { color: warna.utamaTeks },
+  buatKelasText: { color: warna.utama, fontSize: 13, fontWeight: "700" },
   actions: { flexDirection: "row", gap: 8 },
-  primary: { flex: 1, minHeight: 48, borderRadius: radius.pil, backgroundColor: warna.utama, alignItems: "center", justifyContent: "center" },
-  secondary: { flex: 1, minHeight: 48, borderRadius: radius.pil, borderWidth: 1, borderColor: warna.garis, backgroundColor: warna.kartuKaca, alignItems: "center", justifyContent: "center" },
+  primary: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: radius.pil,
+    backgroundColor: warna.utama,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondary: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: radius.pil,
+    borderWidth: 1,
+    borderColor: warna.garis,
+    backgroundColor: warna.kartuKaca,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   primaryText: { color: warna.utamaTeks, fontWeight: "800" },
   secondaryText: { color: warna.utama, fontWeight: "800" },
   manualBtn: {
@@ -483,12 +618,32 @@ const styles = StyleSheet.create({
   manualBtnText: { color: warna.utama, fontSize: 13, fontWeight: "700" },
   field: { gap: 4 },
   label: { color: warna.teksRedup, fontSize: 12, fontWeight: "600" },
-  input: { minHeight: 44, borderWidth: 1, borderColor: warna.garis, borderRadius: radius.kecil, backgroundColor: warna.kartu, paddingHorizontal: 12, color: warna.teks },
-  message: { color: warna.teksRedup },
-  row: { borderWidth: 1, borderColor: warna.garis, borderRadius: radius.kartu, backgroundColor: warna.kartuKaca, padding: 14, gap: 8 },
+  input: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: warna.garis,
+    borderRadius: radius.kecil,
+    backgroundColor: warna.kartu,
+    paddingHorizontal: 12,
+    color: warna.teks,
+  },
+  message: { color: warna.teksIsi, fontSize: 13, lineHeight: 20 },
+  row: {
+    borderWidth: 1,
+    borderColor: warna.garis,
+    borderRadius: radius.kartu,
+    backgroundColor: warna.kartuKaca,
+    padding: 14,
+    gap: 8,
+  },
   rowError: { borderColor: warna.errorGaris },
   rowSkipped: { backgroundColor: warna.permukaanLembut, borderColor: warna.garis },
-  rowHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
+  rowHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+  },
   rowHeaderActions: { flexDirection: "row", alignItems: "center", gap: 6 },
   removeRowBtn: {
     width: 34,
@@ -500,7 +655,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  removeRowText: { color: warna.teksRedup, fontSize: 18, lineHeight: 20, fontWeight: "700" },
+  removeRowText: {
+    color: warna.teksRedup,
+    fontSize: 18,
+    lineHeight: 20,
+    fontWeight: "700",
+  },
   rowTitle: { color: warna.teks, fontSize: 16, fontWeight: "800" },
   checkButton: {
     minHeight: 38,
@@ -550,6 +710,12 @@ const styles = StyleSheet.create({
   checkLabelActive: { color: warna.suksesTeks },
   checkLabelDisabled: { color: warna.errorTeks },
   error: { color: warna.error, fontSize: 12 },
-  save: { minHeight: 52, borderRadius: radius.pil, backgroundColor: warna.utama, alignItems: "center", justifyContent: "center" },
+  save: {
+    minHeight: 52,
+    borderRadius: radius.pil,
+    backgroundColor: warna.utama,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   saveDisabled: { opacity: 0.55 },
 });

@@ -16,7 +16,7 @@ import {
 import { auth, db } from "../lib/firebase";
 import { pesanError } from "../lib/errors";
 import { kirimNotifikasiKegiatan } from "../lib/notifikasi";
-import type { Kelas, Sesi } from "../types";
+import type { Kelas, ProfilUser, Sesi } from "../types";
 import {
   formatJamInput,
   formatTanggalPanjang,
@@ -24,6 +24,26 @@ import {
   tambahMinggu,
   urutkanSesi,
 } from "../utils/waktuSesi";
+import { asistenPunyaAksesKelas } from "./useKelas";
+
+async function bolehKelolaSesi(
+  uid: string | undefined,
+  classId: string | null | undefined,
+  sesiAsistenUid?: string | null,
+): Promise<boolean> {
+  if (!uid) return false;
+  if (sesiAsistenUid && sesiAsistenUid === uid) return true;
+  if (classId) {
+    const kelasSnap = await getDoc(doc(db, "classes", classId));
+    if (kelasSnap.exists() && asistenPunyaAksesKelas(kelasSnap.data() as Kelas, uid)) {
+      return true;
+    }
+  }
+  const userSnap = await getDoc(doc(db, "users", uid));
+  const userData = userSnap.data() as ProfilUser | undefined;
+  if (userData?.role === "ASLAB") return true;
+  return !sesiAsistenUid && !classId;
+}
 
 export function sesiSamaLab(
   a: { labId?: string | null; ruangan?: string | null },
@@ -103,7 +123,7 @@ export function useDaftarSesi(kelasId?: string, opsi?: { semua?: boolean }) {
         const ids = new Set<string>();
         for (const d of snap.docs) {
           const data = d.data() as Kelas;
-          if (data.asistenUid === uidAktif) {
+          if (asistenPunyaAksesKelas(data, uidAktif)) {
             ids.add(d.id);
           }
         }
@@ -277,12 +297,15 @@ export async function buatSesi(
     throw new Error("Silakan masuk sebagai asisten terlebih dahulu.");
   }
 
-  // Pastikan kelas yang dipilih adalah milik asisten yang sedang login
+  // Pastikan kelas yang dipilih ditugaskan kepada asisten yang sedang login (atau pengguna adalah Aslab)
+  const bolehBuat = await bolehKelolaSesi(uid, input.classId);
+  if (!bolehBuat) {
+    throw new Error("Anda hanya dapat membuat sesi pada kelas yang ditugaskan kepada Anda.");
+  }
   const kelasSnap = await getDoc(doc(db, "classes", input.classId));
   const kelasData = kelasSnap.data() as Kelas | undefined;
-  if (kelasData?.asistenUid && kelasData.asistenUid !== uid) {
-    throw new Error("Anda hanya dapat membuat sesi pada kelas yang Anda buat sendiri.");
-  }
+  const penanggungJawabUid =
+    kelasData?.asistenUid ?? kelasData?.asistenUids?.[0] ?? uid;
 
   const n = Math.max(1, Math.min(MAKS_PERTEMUAN, Math.floor(jumlahPertemuan)));
   const kandidatList = Array.from({ length: n }, (_, i) => ({
@@ -313,7 +336,7 @@ export async function buatSesi(
     ids.push(ref.id);
     batch.set(ref, {
       classId: input.classId,
-      asistenUid: uid,
+      asistenUid: penanggungJawabUid,
       namaPraktikum: input.namaPraktikum.trim(),
       modul: kandidat.modul,
       mulai: kandidat.mulai,
@@ -341,7 +364,7 @@ export async function perbaruiSesi(
     throw new Error("Sesi tidak ditemukan.");
   }
   const sesiSekarang = { ...sesiSnap.data(), id: sesiSnap.id } as Sesi;
-  if (sesiSekarang.asistenUid && sesiSekarang.asistenUid !== uid) {
+  if (!(await bolehKelolaSesi(uid, sesiSekarang.classId, sesiSekarang.asistenUid))) {
     throw new Error("Anda hanya dapat mengubah sesi dari kelas yang Anda kelola sendiri.");
   }
 
@@ -397,8 +420,8 @@ export async function hapusSesi(id: string): Promise<void> {
   const uid = auth.currentUser?.uid;
   const sesiSnap = await getDoc(doc(db, "sessions", id));
   const sesiData = sesiSnap.data() as Sesi | undefined;
-  if (sesiData?.asistenUid && sesiData.asistenUid !== uid) {
-    throw new Error("Anda hanya dapat menghapus sesi yang Anda buat sendiri.");
+  if (sesiData && !(await bolehKelolaSesi(uid, sesiData.classId, sesiData.asistenUid))) {
+    throw new Error("Anda hanya dapat menghapus sesi pada kelas yang Anda kelola.");
   }
   try {
     const attSnap = await getDocs(collection(db, "sessions", id, "attendance"));
@@ -460,8 +483,8 @@ export async function bukaSesi(
     throw new Error("Sesi praktikum tidak ditemukan.");
   }
   const sesiData = { ...sesiSnap.data(), id: sesiSnap.id } as Sesi;
-  if (sesiData.asistenUid && sesiData.asistenUid !== uid) {
-    throw new Error("Anda hanya dapat membuka sesi praktikum milik Anda sendiri.");
+  if (!(await bolehKelolaSesi(uid, sesiData.classId, sesiData.asistenUid))) {
+    throw new Error("Anda hanya dapat membuka sesi praktikum pada kelas tanggung jawab Anda.");
   }
 
   // Jika asisten sudah menyetujui konfirmasi peringatan, tutup sesi lain yang masih aktif di lab yang sama
@@ -518,8 +541,8 @@ export async function acakUlangKodePresensi(id: string): Promise<string> {
     throw new Error("Sesi praktikum tidak ditemukan.");
   }
   const sesiData = sesiSnap.data() as Sesi;
-  if (sesiData.asistenUid && sesiData.asistenUid !== uid) {
-    throw new Error("Anda hanya dapat memperbarui kode sesi milik Anda sendiri.");
+  if (!(await bolehKelolaSesi(uid, sesiData.classId, sesiData.asistenUid))) {
+    throw new Error("Anda hanya dapat memperbarui kode sesi pada kelas tanggung jawab Anda.");
   }
   if (sesiData.status !== "DIBUKA") {
     throw new Error("Kode presensi hanya dapat diacak saat sesi sedang dibuka.");
@@ -544,7 +567,7 @@ export async function rotasiKodePresensiJikaKedaluwarsa(
   const sesiData = { ...sesiSnap.data(), id: sesiSnap.id } as Sesi;
   if (sesiData.status !== "DIBUKA") return false;
   if (!sesiData.kodePresensi) return false;
-  if (sesiData.asistenUid && sesiData.asistenUid !== uid) return false;
+  if (!(await bolehKelolaSesi(uid, sesiData.classId, sesiData.asistenUid))) return false;
 
   const dibuat = keDate(sesiData.kodeDibuatPada)?.getTime() ?? null;
   if (dibuat != null && Date.now() - dibuat < DURASI_KODE_PRESENSI_MS) {
@@ -568,8 +591,8 @@ export async function tutupSesi(id: string): Promise<void> {
   const sesiRef = doc(db, "sessions", id);
   const sesiSnap = await getDoc(sesiRef);
   const sesiData = sesiSnap.data() as Sesi | undefined;
-  if (sesiData?.asistenUid && sesiData.asistenUid !== uid) {
-    throw new Error("Anda hanya dapat menutup sesi praktikum milik Anda sendiri.");
+  if (sesiData && !(await bolehKelolaSesi(uid, sesiData.classId, sesiData.asistenUid))) {
+    throw new Error("Anda hanya dapat menutup sesi praktikum pada kelas tanggung jawab Anda.");
   }
   try {
     await updateDoc(sesiRef, {
@@ -606,8 +629,8 @@ export async function perbaruiSeriSesi(
     .sort((a, b) => (a.pertemuanKe ?? 0) - (b.pertemuanKe ?? 0));
 
   for (const s of daftarSeri) {
-    if (s.asistenUid && s.asistenUid !== uid) {
-      throw new Error("Anda hanya dapat mengubah sesi milik Anda sendiri.");
+    if (!(await bolehKelolaSesi(uid, s.classId, s.asistenUid))) {
+      throw new Error("Anda hanya dapat mengubah sesi pada kelas tanggung jawab Anda.");
     }
   }
 
@@ -660,8 +683,8 @@ export async function hapusSeriSesi(seriId: string): Promise<void> {
 
   for (const d of seriSnap.docs) {
     const data = d.data() as Sesi;
-    if (data.asistenUid && data.asistenUid !== uid) {
-      throw new Error("Anda hanya dapat menghapus sesi milik Anda sendiri.");
+    if (!(await bolehKelolaSesi(uid, data.classId, data.asistenUid))) {
+      throw new Error("Anda hanya dapat menghapus sesi pada kelas tanggung jawab Anda.");
     }
   }
 

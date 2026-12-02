@@ -6,7 +6,7 @@ import { AlasanPengajuanIzin, IdentitasPengajuanIzin, StatusPengajuanIzin } from
 import { KeputusanPengajuanIzin } from "../../../components/asisten/izin/KeputusanPengajuanIzin";
 import { Empty, ErrorBanner, Loading } from "../../../components/shared/StatusLayar";
 import { useDetailIzinAsisten } from "../../../hooks/useIzinAsisten";
-import { formatWaktuIzin, teksIzin } from "../../../utils/izinAsisten";
+import { formatWaktuIzin, ringkasIdIzin } from "../../../utils/izinAsisten";
 import { warna } from "../../../theme";
 
 export default function DetailIzinAsistenScreen() {
@@ -44,7 +44,7 @@ function DetailIzin({ asistenUid, izinId }: { asistenUid: string; izinId: string
               {pengajuan.status !== "pending" ? (
                 <View style={styles.section}>
                   <Text style={styles.muted}>Diputuskan: {formatWaktuIzin(pengajuan.diputuskanPada)}</Text>
-                  <Text selectable style={styles.muted}>UID asisten: {teksIzin(pengajuan.diputuskanOleh, "Belum tersedia")}</Text>
+                  <Text selectable style={styles.muted}>UID asisten: {ringkasIdIzin(pengajuan.diputuskanOleh, "Belum tersedia")}</Text>
                 </View>
               ) : null}
             </View>
