@@ -84,19 +84,48 @@ export default function PerpindahanPraktikumScreen() {
       .slice(0, 5);
   }, [daftarPengguna, nimBersih, penggunaTerpilih]);
 
-  // Kelas tempat pengguna terpilih saat ini terdaftar
+  // Kelas tempat pengguna terpilih saat ini terdaftar (disinkronkan dengan dropdown Praktikum asal)
   const kelasSaatIni = useMemo(() => {
     if (!penggunaTerpilih?.uid) return [];
-    return daftarKelas.filter((k) =>
-      terdaftarDiKelas(k, penggunaTerpilih.uid!, peranTarget),
+    return daftarKelas.filter(
+      (k): k is Kelas & { id: string } =>
+        Boolean(k.id) && terdaftarDiKelas(k, penggunaTerpilih.uid!, peranTarget),
     );
   }, [daftarKelas, penggunaTerpilih, peranTarget]);
 
+  const kelasSaatIniIds = useMemo(
+    () => new Set(kelasSaatIni.map((k) => k.id)),
+    [kelasSaatIni],
+  );
+
+  // Praktikum asal selalu tersinkron hanya dengan kelas yang saat ini diikuti pengguna
+  const dariKelasEfektif = useMemo(() => {
+    if (!penggunaTerpilih?.uid || kelasSaatIni.length === 0) return "";
+    if (dariKelasId && kelasSaatIniIds.has(dariKelasId)) return dariKelasId;
+    return kelasSaatIni[0]?.id ?? "";
+  }, [penggunaTerpilih?.uid, kelasSaatIni, kelasSaatIniIds, dariKelasId]);
+
+  // Praktikum tujuan otomatis dibersihkan jika sama dengan kelas yang sudah diikuti pengguna
+  const tujuanKelasEfektif = useMemo(() => {
+    if (!tujuanKelasId) return "";
+    if (tujuanKelasId === dariKelasEfektif) return "";
+    if (kelasSaatIniIds.has(tujuanKelasId)) return "";
+    return tujuanKelasId;
+  }, [tujuanKelasId, dariKelasEfektif, kelasSaatIniIds]);
+
+  const adaTujuanTersedia = useMemo(
+    () =>
+      daftarKelas.some(
+        (item) => Boolean(item.id) && !kelasSaatIniIds.has(item.id!),
+      ),
+    [daftarKelas, kelasSaatIniIds],
+  );
+
   const valid = Boolean(
     penggunaTerpilih?.uid &&
-      dariKelasId.trim() &&
-      tujuanKelasId.trim() &&
-      dariKelasId !== tujuanKelasId,
+      dariKelasEfektif &&
+      tujuanKelasEfektif &&
+      dariKelasEfektif !== tujuanKelasEfektif,
   );
 
   if (loading) return null;
@@ -120,18 +149,9 @@ export default function PerpindahanPraktikumScreen() {
 
   const pilihSaran = (user: ProfilUser) => {
     setNimInput(user.nim ?? "");
+    setDariKelasId("");
+    setTujuanKelasId("");
     setPesan("");
-    if (user.uid) {
-      const kelasAsalOtomatis = daftarKelas.find((k) =>
-        terdaftarDiKelas(k, user.uid!, peranTarget),
-      );
-      if (kelasAsalOtomatis?.id) {
-        setDariKelasId(kelasAsalOtomatis.id);
-        if (tujuanKelasId === kelasAsalOtomatis.id) {
-          setTujuanKelasId("");
-        }
-      }
-    }
   };
 
   const pindah = async () => {
@@ -139,13 +159,13 @@ export default function PerpindahanPraktikumScreen() {
       setPesan("Masukkan NIM pengguna yang valid terlebih dahulu.");
       return;
     }
-    if (!dariKelasId.trim() || !tujuanKelasId.trim() || dariKelasId === tujuanKelasId) {
+    if (!dariKelasEfektif || !tujuanKelasEfektif || dariKelasEfektif === tujuanKelasEfektif) {
       setPesan("Pilih praktikum asal dan praktikum tujuan yang berbeda.");
       return;
     }
 
-    const kelasAsal = mapKelas.get(dariKelasId);
-    const kelasTujuan = mapKelas.get(tujuanKelasId);
+    const kelasAsal = mapKelas.get(dariKelasEfektif);
+    const kelasTujuan = mapKelas.get(tujuanKelasEfektif);
     if (!kelasAsal?.id || !kelasTujuan?.id) {
       setPesan("Kelas praktikum asal atau tujuan tidak ditemukan.");
       return;
@@ -252,22 +272,8 @@ export default function PerpindahanPraktikumScreen() {
             value={nimInput}
             onChangeText={(teks) => {
               setNimInput(teks);
+              setDariKelasId("");
               setPesan("");
-              const bersih = teks.trim();
-              const cocok = daftarPengguna.find(
-                (u) => (u.nim ?? "").trim() === bersih,
-              );
-              if (cocok?.uid) {
-                const asalOtomatis = daftarKelas.find((k) =>
-                  terdaftarDiKelas(k, cocok.uid!, peranTarget),
-                );
-                if (asalOtomatis?.id) {
-                  setDariKelasId(asalOtomatis.id);
-                  if (tujuanKelasId === asalOtomatis.id) {
-                    setTujuanKelasId("");
-                  }
-                }
-              }
             }}
             style={styles.input}
             keyboardType="number-pad"
@@ -318,24 +324,54 @@ export default function PerpindahanPraktikumScreen() {
             ) : null
           ) : null}
 
-          <Text style={styles.label}>Praktikum asal</Text>
+          <View style={styles.labelRow}>
+            <Text style={styles.labelInline}>Praktikum asal</Text>
+            {penggunaTerpilih ? (
+              <View style={styles.syncBadge}>
+                <Text style={styles.syncBadgeText}>
+                  {kelasSaatIni.length} terdaftar
+                </Text>
+              </View>
+            ) : null}
+          </View>
           {loadingKelas ? (
             <Text style={styles.helperText}>Memuat daftar praktikum...</Text>
           ) : daftarKelas.length === 0 ? (
             <Text style={styles.helperText}>
               Belum ada kelas praktikum. Buat kelas di menu Lab → Kelas.
             </Text>
+          ) : !penggunaTerpilih ? (
+            <DropdownPilihan
+              nilai=""
+              disabled
+              placeholder="Masukkan NIM pengguna terlebih dahulu"
+              accessibilityLabel="Pilih praktikum asal"
+              opsi={[]}
+              onPilih={() => {}}
+            />
+          ) : kelasSaatIni.length === 0 ? (
+            <>
+              <DropdownPilihan
+                nilai=""
+                disabled
+                placeholder="Belum terdaftar di praktikum mana pun"
+                accessibilityLabel="Pilih praktikum asal"
+                opsi={[]}
+                onPilih={() => {}}
+              />
+              <Text style={styles.helperText}>
+                {penggunaTerpilih.nama} belum terdaftar di kelas praktikum mana pun sehingga tidak dapat dipindahkan.
+              </Text>
+            </>
           ) : (
             <DropdownPilihan
-              nilai={dariKelasId}
+              nilai={dariKelasEfektif}
               placeholder="Pilih praktikum asal"
               accessibilityLabel="Pilih praktikum asal"
-              opsi={daftarKelas
-                .filter((item): item is Kelas & { id: string } => Boolean(item.id))
-                .map((item) => ({
-                  value: item.id,
-                  label: `${item.nama} (${item.kode})`,
-                }))}
+              opsi={kelasSaatIni.map((item) => ({
+                value: item.id,
+                label: `${item.nama} (${item.kode})`,
+              }))}
               onPilih={(id) => {
                 setDariKelasId(id);
                 if (tujuanKelasId === id) setTujuanKelasId("");
@@ -346,22 +382,44 @@ export default function PerpindahanPraktikumScreen() {
 
           <Text style={styles.label}>Praktikum tujuan</Text>
           {daftarKelas.length > 0 ? (
-            <DropdownPilihan
-              nilai={tujuanKelasId}
-              placeholder="Pilih praktikum tujuan"
-              accessibilityLabel="Pilih praktikum tujuan"
-              opsi={daftarKelas
-                .filter((item): item is Kelas & { id: string } => Boolean(item.id))
-                .map((item) => ({
-                  value: item.id,
-                  label: `${item.nama} (${item.kode})`,
-                  disabled: item.id === dariKelasId,
-                }))}
-              onPilih={(id) => {
-                setTujuanKelasId(id);
-                setPesan("");
-              }}
-            />
+            <>
+              <DropdownPilihan
+                nilai={tujuanKelasEfektif}
+                disabled={
+                  Boolean(penggunaTerpilih) &&
+                  (kelasSaatIni.length === 0 || !adaTujuanTersedia)
+                }
+                placeholder={
+                  Boolean(penggunaTerpilih) &&
+                  kelasSaatIni.length > 0 &&
+                  !adaTujuanTersedia
+                    ? "Semua praktikum sudah diikuti"
+                    : "Pilih praktikum tujuan"
+                }
+                accessibilityLabel="Pilih praktikum tujuan"
+                opsi={daftarKelas
+                  .filter((item): item is Kelas & { id: string } => Boolean(item.id))
+                  .map((item) => {
+                    const sudahTerdaftar = kelasSaatIniIds.has(item.id);
+                    return {
+                      value: item.id,
+                      label: sudahTerdaftar
+                        ? `${item.nama} (${item.kode}) · Sudah terdaftar`
+                        : `${item.nama} (${item.kode})`,
+                      disabled: sudahTerdaftar,
+                    };
+                  })}
+                onPilih={(id) => {
+                  setTujuanKelasId(id);
+                  setPesan("");
+                }}
+              />
+              {penggunaTerpilih && kelasSaatIni.length > 0 && !adaTujuanTersedia ? (
+                <Text style={styles.helperText}>
+                  {penggunaTerpilih.nama} sudah terdaftar di seluruh kelas praktikum yang ada.
+                </Text>
+              ) : null}
+            </>
           ) : null}
 
           {pesan ? <Text style={styles.message}>{pesan}</Text> : null}
@@ -412,7 +470,26 @@ const styles = StyleSheet.create({
   segmentActive: { backgroundColor: warna.utama, borderColor: warna.utama },
   segmentText: { color: warna.utama, fontSize: 13, fontWeight: "700" },
   segmentTextActive: { color: warna.utamaTeks },
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 6,
+    gap: 8,
+  },
   label: { color: warna.teks, marginTop: 6, fontSize: 14, fontWeight: "700" },
+  labelInline: { color: warna.teks, fontSize: 14, fontWeight: "700" },
+  syncBadge: {
+    backgroundColor: warna.permukaan,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: radius.pil,
+  },
+  syncBadgeText: {
+    color: warna.utama,
+    fontSize: 11,
+    fontWeight: "700",
+  },
   helperText: { color: warna.teksRedup, fontSize: 13 },
   input: {
     minHeight: 48,
