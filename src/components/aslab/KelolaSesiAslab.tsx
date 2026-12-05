@@ -1,7 +1,8 @@
 // src/components/aslab/KelolaSesiAslab.tsx
 // Panel manajemen Sesi praktikum (jumlah pertemuan, tanggal, jam, & lab) oleh Aslab.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDaftarKelas } from "../../hooks/useKelas";
 import { useDaftarLab } from "../../hooks/useLab";
 import {
@@ -67,10 +68,17 @@ function kelompokkanSesi(daftarSesi: Sesi[]): GrupSesi[] {
 }
 
 type KelolaSesiAslabProps = {
-  headerTop?: React.ReactNode;
+  kataKunci?: string;
+  onResetCari?: () => void;
+  onJumlahBerubah?: (ringkasan: { tampil: number; total: number }) => void;
 };
 
-export function KelolaSesiAslab({ headerTop }: KelolaSesiAslabProps) {
+export function KelolaSesiAslab({
+  kataKunci = "",
+  onResetCari,
+  onJumlahBerubah,
+}: KelolaSesiAslabProps) {
+  const insets = useSafeAreaInsets();
   const { kelas, mapKelas, loading: loadingKelas } = useDaftarKelas({ semua: true });
   const { sesi, loading: loadingSesi, error: errorSesi } = useDaftarSesi(undefined, {
     semua: true,
@@ -93,6 +101,29 @@ export function KelolaSesiAslab({ headerTop }: KelolaSesiAslabProps) {
   const [errorHapus, setErrorHapus] = useState<string | null>(null);
 
   const daftarGrupSesi = useMemo(() => kelompokkanSesi(sesi), [sesi]);
+  const kueriBersih = kataKunci.trim().toLowerCase();
+
+  const daftarGrupTampil = useMemo(() => {
+    if (!kueriBersih) return daftarGrupSesi;
+    return daftarGrupSesi.filter((grup) => {
+      const k = mapKelas.get(grup.utama.classId);
+      const infoKelas = k ? `${k.nama} ${k.kode}` : "";
+      const detailPertemuan = grup.daftar
+        .map((s) => `${s.namaPraktikum ?? ""} ${s.modul ?? ""} ${s.ruangan ?? ""}`)
+        .join(" ");
+      const teks = `${infoKelas} ${detailPertemuan}`.toLowerCase();
+      return teks.includes(kueriBersih);
+    });
+  }, [daftarGrupSesi, kueriBersih, mapKelas]);
+
+  const jumlahPertemuanTampil = useMemo(
+    () => daftarGrupTampil.reduce((total, grup) => total + grup.daftar.length, 0),
+    [daftarGrupTampil],
+  );
+
+  useEffect(() => {
+    onJumlahBerubah?.({ tampil: jumlahPertemuanTampil, total: sesi.length });
+  }, [jumlahPertemuanTampil, sesi.length, onJumlahBerubah]);
 
   const toggleSeriTerbuka = (key: string) => {
     setSeriTerbuka((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -131,21 +162,16 @@ export function KelolaSesiAslab({ headerTop }: KelolaSesiAslabProps) {
   return (
     <>
       <FlatList
-        data={daftarGrupSesi}
+        data={daftarGrupTampil}
         keyExtractor={(item) => item.key}
-        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 116 },
+        ]}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            {headerTop}
-            <View style={styles.headingRow}>
-              <Text accessibilityRole="header" style={styles.title}>
-                Sesi praktikum
-              </Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countText}>{sesi.length} pertemuan</Text>
-              </View>
-            </View>
             <Text style={styles.subtitle}>
               Atur jadwal sesi, jam pelaksanaan, lab, dan jumlah pertemuan berulang untuk setiap kelas.
             </Text>
@@ -285,6 +311,22 @@ export function KelolaSesiAslab({ headerTop }: KelolaSesiAslabProps) {
         ListEmptyComponent={
           loadingSesi ? (
             <Loading label="Memuat daftar sesi..." />
+          ) : kueriBersih ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyTitle}>Sesi tidak ditemukan</Text>
+              <Text style={styles.emptyDesc}>
+                Tidak ada sesi praktikum yang cocok dengan “{kataKunci.trim()}”.
+              </Text>
+              {onResetCari ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={onResetCari}
+                  style={styles.emptyActionBtn}
+                >
+                  <Text style={styles.emptyActionText}>Reset pencarian</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           ) : (
             <Empty
               title="Belum ada sesi praktikum"
@@ -366,19 +408,10 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 640,
     alignSelf: "center",
-    padding: 20,
-    paddingBottom: 112,
+    paddingHorizontal: 20,
+    paddingTop: 16,
   },
-  header: { marginBottom: 20, gap: 12 },
-  headingRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 },
-  title: { color: warna.teks, fontSize: 28, lineHeight: 36, fontWeight: "800" },
-  countBadge: {
-    backgroundColor: warna.permukaan,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: radius.pil,
-  },
-  countText: { color: warna.utama, fontSize: 12, fontWeight: "700" },
+  header: { marginBottom: 16, gap: 12 },
   subtitle: { color: warna.teksRedup, fontSize: 14, lineHeight: 21 },
   helperNote: { color: warna.teksRedup, fontSize: 13, lineHeight: 20 },
   primaryBtn: {
@@ -389,7 +422,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "flex-start",
-    marginTop: 4,
   },
   btnDisabled: { opacity: 0.5 },
   primaryText: { color: warna.utamaTeks, fontSize: 14, fontWeight: "700" },
@@ -494,4 +526,39 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   subDeleteText: { color: warna.error, fontSize: 12, fontWeight: "700" },
+  emptyBox: {
+    backgroundColor: warna.kartuKaca,
+    borderWidth: 1,
+    borderColor: warna.garis,
+    borderRadius: radius.kartu,
+    padding: 24,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyTitle: {
+    color: warna.teks,
+    fontSize: 16,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  emptyDesc: {
+    color: warna.teksRedup,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: "center",
+  },
+  emptyActionBtn: {
+    marginTop: 6,
+    minHeight: 40,
+    paddingHorizontal: 18,
+    borderRadius: radius.pil,
+    backgroundColor: warna.utama,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyActionText: {
+    color: warna.utamaTeks,
+    fontSize: 13,
+    fontWeight: "700",
+  },
 });

@@ -1,8 +1,9 @@
 // src/components/aslab/KelolaKelasAslab.tsx
 // Panel manajemen Kelas praktikum & penugasan Asprak/Praktikan oleh Aslab.
 import { useRouter, type Href } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   buatKelas,
   daftarAsprakKelas,
@@ -25,10 +26,17 @@ import { Empty, ErrorBanner, Loading } from "../shared/StatusLayar";
 import { KelolaAsprakKelas } from "./KelolaAsprakKelas";
 
 type KelolaKelasAslabProps = {
-  headerTop?: React.ReactNode;
+  kataKunci?: string;
+  onResetCari?: () => void;
+  onJumlahBerubah?: (ringkasan: { tampil: number; total: number }) => void;
 };
 
-export function KelolaKelasAslab({ headerTop }: KelolaKelasAslabProps) {
+export function KelolaKelasAslab({
+  kataKunci = "",
+  onResetCari,
+  onJumlahBerubah,
+}: KelolaKelasAslabProps) {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { kelas, mapKelas, loading, error } = useDaftarKelas({ semua: true });
   const { pengguna: daftarPraktikan } = useDaftarPraktikan();
@@ -49,6 +57,23 @@ export function KelolaKelasAslab({ headerTop }: KelolaKelasAslabProps) {
     }
     return map;
   }, [daftarAsprak]);
+
+  const kueriBersih = kataKunci.trim().toLowerCase();
+
+  const kelasTampil = useMemo(() => {
+    if (!kueriBersih) return kelas;
+    return kelas.filter((item) => {
+      const namaAsprak = daftarAsprakKelas(item)
+        .map((uid) => mapAsprak.get(uid) ?? "")
+        .join(" ");
+      const teks = `${item.nama} ${item.kode} ${namaAsprak}`.toLowerCase();
+      return teks.includes(kueriBersih);
+    });
+  }, [kelas, kueriBersih, mapAsprak]);
+
+  useEffect(() => {
+    onJumlahBerubah?.({ tampil: kelasTampil.length, total: kelas.length });
+  }, [kelasTampil.length, kelas.length, onJumlahBerubah]);
 
   const kelasPeserta = kelasPesertaId ? (mapKelas.get(kelasPesertaId) ?? null) : null;
   const kelasAsprak = kelasAsprakId ? (mapKelas.get(kelasAsprakId) ?? null) : null;
@@ -71,21 +96,16 @@ export function KelolaKelasAslab({ headerTop }: KelolaKelasAslabProps) {
   return (
     <>
       <FlatList
-        data={kelas}
+        data={kelasTampil}
         keyExtractor={(item) => item.id ?? ""}
-        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 116 },
+        ]}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            {headerTop}
-            <View style={styles.headingRow}>
-              <Text accessibilityRole="header" style={styles.title}>
-                Kelas praktikum
-              </Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countText}>{kelas.length} kelas</Text>
-              </View>
-            </View>
             <Text style={styles.subtitle}>
               Buat kelas lalu tugaskan Asprak dan masukkan Praktikan secara manual atau lewat Bulk CSV.
             </Text>
@@ -180,6 +200,22 @@ export function KelolaKelasAslab({ headerTop }: KelolaKelasAslabProps) {
         ListEmptyComponent={
           loading ? (
             <Loading label="Memuat daftar kelas..." />
+          ) : kueriBersih ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyTitle}>Kelas tidak ditemukan</Text>
+              <Text style={styles.emptyDesc}>
+                Tidak ada kelas praktikum yang cocok dengan “{kataKunci.trim()}”.
+              </Text>
+              {onResetCari ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={onResetCari}
+                  style={styles.emptyActionBtn}
+                >
+                  <Text style={styles.emptyActionText}>Reset pencarian</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           ) : (
             <Empty
               title="Belum ada kelas"
@@ -243,21 +279,12 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 640,
     alignSelf: "center",
-    padding: 20,
-    paddingBottom: 112,
+    paddingHorizontal: 20,
+    paddingTop: 16,
   },
-  header: { marginBottom: 20, gap: 12 },
-  headingRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 },
-  title: { color: warna.teks, fontSize: 28, lineHeight: 36, fontWeight: "800" },
-  countBadge: {
-    backgroundColor: warna.permukaan,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: radius.pil,
-  },
-  countText: { color: warna.utama, fontSize: 12, fontWeight: "700" },
+  header: { marginBottom: 16, gap: 12 },
   subtitle: { color: warna.teksRedup, fontSize: 14, lineHeight: 21 },
-  topActions: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
+  topActions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   primaryBtn: {
     minHeight: 46,
     paddingHorizontal: 18,
@@ -328,4 +355,39 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   deleteText: { color: warna.error, fontSize: 13, fontWeight: "700" },
+  emptyBox: {
+    backgroundColor: warna.kartuKaca,
+    borderWidth: 1,
+    borderColor: warna.garis,
+    borderRadius: radius.kartu,
+    padding: 24,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyTitle: {
+    color: warna.teks,
+    fontSize: 16,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  emptyDesc: {
+    color: warna.teksRedup,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: "center",
+  },
+  emptyActionBtn: {
+    marginTop: 6,
+    minHeight: 40,
+    paddingHorizontal: 18,
+    borderRadius: radius.pil,
+    backgroundColor: warna.utama,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyActionText: {
+    color: warna.utamaTeks,
+    fontSize: 13,
+    fontWeight: "700",
+  },
 });

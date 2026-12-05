@@ -14,6 +14,8 @@ interface DropdownPilihanProps {
   nilai: string;
   opsi: readonly OpsiDropdown[];
   placeholder?: string;
+  disabled?: boolean;
+  pesanKosong?: string;
   onPilih: (value: string) => void;
   accessibilityLabel?: string;
 }
@@ -22,21 +24,29 @@ export function DropdownPilihan({
   nilai,
   opsi,
   placeholder = "Pilih opsi",
+  disabled = false,
+  pesanKosong = "Tidak ada pilihan tersedia",
   onPilih,
   accessibilityLabel,
 }: DropdownPilihanProps) {
   const [terbuka, setTerbuka] = useState(false);
+  const dropdownTerbuka = !disabled && terbuka;
   const terpilih = opsi.find((item) => item.value === nilai);
 
   return (
     <View style={styles.wrap}>
       <TouchableOpacity
+        disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? terpilih?.label ?? placeholder}
-        accessibilityState={{ expanded: terbuka }}
+        accessibilityState={{ expanded: dropdownTerbuka, disabled }}
         activeOpacity={0.85}
         onPress={() => setTerbuka((prev) => !prev)}
-        style={[styles.trigger, terbuka && styles.triggerActive]}
+        style={[
+          styles.trigger,
+          dropdownTerbuka && styles.triggerActive,
+          disabled && styles.triggerDisabled,
+        ]}
       >
         <Text
           numberOfLines={1}
@@ -44,53 +54,62 @@ export function DropdownPilihan({
         >
           {terpilih ? terpilih.label : placeholder}
         </Text>
-        <Text accessible={false} style={styles.arrow}>
-          {terbuka ? "▴" : "▾"}
+        <Text
+          accessible={false}
+          style={[styles.arrow, disabled && styles.arrowDisabled]}
+        >
+          {dropdownTerbuka ? "▴" : "▾"}
         </Text>
       </TouchableOpacity>
 
-      {terbuka ? (
+      {dropdownTerbuka ? (
         <View style={styles.listBox}>
-          <ScrollView
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
-            style={styles.listScroll}
-          >
-            {opsi.map((item) => {
-              const aktif = item.value === nilai;
-              return (
-                <TouchableOpacity
-                  key={item.value}
-                  disabled={item.disabled}
-                  accessibilityRole="button"
-                  accessibilityState={{
-                    selected: aktif,
-                    disabled: Boolean(item.disabled),
-                  }}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    onPilih(item.value);
-                    setTerbuka(false);
-                  }}
-                  style={[
-                    styles.item,
-                    aktif && styles.itemActive,
-                    item.disabled && styles.itemDisabled,
-                  ]}
-                >
-                  <Text
+          {opsi.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyText}>{pesanKosong}</Text>
+            </View>
+          ) : (
+            <ScrollView
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              style={styles.listScroll}
+            >
+              {opsi.map((item) => {
+                const aktif = item.value === nilai;
+                return (
+                  <TouchableOpacity
+                    key={item.value}
+                    disabled={item.disabled}
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: aktif,
+                      disabled: Boolean(item.disabled),
+                    }}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      onPilih(item.value);
+                      setTerbuka(false);
+                    }}
                     style={[
-                      styles.itemText,
-                      aktif && styles.itemTextActive,
-                      item.disabled && styles.itemTextDisabled,
+                      styles.item,
+                      aktif && styles.itemActive,
+                      item.disabled && styles.itemDisabled,
                     ]}
                   >
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+                    <Text
+                      style={[
+                        styles.itemText,
+                        aktif && styles.itemTextActive,
+                        item.disabled && styles.itemTextDisabled,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
         </View>
       ) : null}
     </View>
@@ -114,6 +133,11 @@ const styles = StyleSheet.create({
   triggerActive: {
     borderColor: warna.utama,
   },
+  triggerDisabled: {
+    backgroundColor: warna.permukaanLembut,
+    borderColor: warna.garis,
+    opacity: 0.72,
+  },
   valueText: {
     flex: 1,
     color: warna.teks,
@@ -130,12 +154,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
   },
+  arrowDisabled: {
+    color: warna.teksRedup,
+  },
   listBox: {
     borderRadius: radius.kecil,
     borderWidth: 1,
     borderColor: warna.garisKuat,
     backgroundColor: warna.kartu,
     overflow: "hidden",
+  },
+  emptyBox: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  emptyText: {
+    color: warna.teksRedup,
+    fontSize: 13,
   },
   listScroll: {
     maxHeight: 220,

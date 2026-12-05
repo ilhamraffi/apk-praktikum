@@ -1,16 +1,17 @@
 // src/app/aslab/lab.tsx
-// Ruang Aslab: Kelola Laboratorium & Kelola Kelas (beserta penugasan Asprak & Praktikan).
+// Ruang Aslab: Kelola Laboratorium, Kelas, & Sesi praktikum dengan pencarian langsung.
 import { Redirect, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   FlatList,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { FormLab } from "../../components/asisten/FormLab";
 import { KonfirmasiHapus } from "../../components/asisten/KonfirmasiHapus";
 import { KelolaKelasAslab } from "../../components/aslab/KelolaKelasAslab";
@@ -25,6 +26,32 @@ import type { Lab } from "../../types";
 
 type TabAslab = "lab" | "kelas" | "sesi";
 
+type RingkasanJumlah = {
+  tampil: number;
+  total: number;
+};
+
+const INFO_TAB: Record<
+  TabAslab,
+  { judul: string; placeholder: string; satuan: string }
+> = {
+  lab: {
+    judul: "Laboratorium",
+    placeholder: "Cari laboratorium, gedung, atau matkul...",
+    satuan: "lab",
+  },
+  kelas: {
+    judul: "Kelas praktikum",
+    placeholder: "Cari kelas, kode, atau asprak...",
+    satuan: "kelas",
+  },
+  sesi: {
+    judul: "Sesi praktikum",
+    placeholder: "Cari praktikum, kelas, modul, atau lab...",
+    satuan: "pertemuan",
+  },
+};
+
 function formatKoordinat(nilai: number | null | undefined): string {
   if (nilai == null || !Number.isFinite(nilai)) return "-";
   return nilai.toFixed(5);
@@ -37,6 +64,7 @@ function formatRadius(nilai: number | null | undefined): string {
 }
 
 export default function LabAslabScreen() {
+  const insets = useSafeAreaInsets();
   const { tab } = useLocalSearchParams<{ tab?: string | string[] }>();
   const tabParam = typeof tab === "string" ? tab : undefined;
   const { role, loading: loadingAuth } = useAuth();
@@ -54,14 +82,38 @@ export default function LabAslabScreen() {
         : tabParam === "sesi"
           ? "sesi"
           : "lab";
+
+  // Kata kunci pencarian tersinkron dengan tab aktif (otomatis kosong saat pindah tab)
+  const [cariState, setCariState] = useState<{ tab: TabAslab; teks: string }>({
+    tab: "lab",
+    teks: "",
+  });
+  const kataKunci = cariState.tab === tabAktif ? cariState.teks : "";
+  const setKataKunci = (teks: string) => setCariState({ tab: tabAktif, teks });
+
+  const [jumlahKelas, setJumlahKelas] = useState<RingkasanJumlah | null>(null);
+  const [jumlahSesi, setJumlahSesi] = useState<RingkasanJumlah | null>(null);
+
   const ubahTab = (tabBaru: TabAslab) => {
     setPilihanTab({ untukParam: tabParam, tab: tabBaru });
+    setCariState({ tab: tabBaru, teks: "" });
   };
+
   const [formTerbuka, setFormTerbuka] = useState(false);
   const [editLab, setEditLab] = useState<Lab | null>(null);
   const [labDihapus, setLabDihapus] = useState<Lab | null>(null);
   const [memprosesHapus, setMemprosesHapus] = useState(false);
   const [errorHapus, setErrorHapus] = useState<string | null>(null);
+
+  const kueriBersih = kataKunci.trim().toLowerCase();
+
+  const labTampil = useMemo(() => {
+    if (!kueriBersih) return lab;
+    return lab.filter((item) => {
+      const teks = `${item.nama} ${item.gedung ?? ""} ${item.mataKuliah ?? ""}`.toLowerCase();
+      return teks.includes(kueriBersih);
+    });
+  }, [kueriBersih, lab]);
 
   if (loadingAuth) return null;
   if (role !== "ASLAB") return <Redirect href="/pilih-peran" />;
@@ -81,83 +133,140 @@ export default function LabAslabScreen() {
     }
   };
 
-  const segmen = (
-    <View accessibilityRole="tablist" style={styles.segmentWrap}>
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityState={{ selected: tabAktif === "lab" }}
-        onPress={() => ubahTab("lab")}
-        style={[styles.segmentBtn, tabAktif === "lab" && styles.segmentBtnActive]}
-      >
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.segmentText,
-            tabAktif === "lab" && styles.segmentTextActive,
-          ]}
-        >
-          Lab ({lab.length})
-        </Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityState={{ selected: tabAktif === "kelas" }}
-        onPress={() => ubahTab("kelas")}
-        style={[styles.segmentBtn, tabAktif === "kelas" && styles.segmentBtnActive]}
-      >
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.segmentText,
-            tabAktif === "kelas" && styles.segmentTextActive,
-          ]}
-        >
-          Kelas
-        </Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityState={{ selected: tabAktif === "sesi" }}
-        onPress={() => ubahTab("sesi")}
-        style={[styles.segmentBtn, tabAktif === "sesi" && styles.segmentBtnActive]}
-      >
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.segmentText,
-            tabAktif === "sesi" && styles.segmentTextActive,
-          ]}
-        >
-          Sesi
-        </Text>
-      </Pressable>
-    </View>
-  );
+  const infoAktif = INFO_TAB[tabAktif];
+  const ringkasanAktif: RingkasanJumlah | null =
+    tabAktif === "lab"
+      ? { tampil: labTampil.length, total: lab.length }
+      : tabAktif === "kelas"
+        ? jumlahKelas
+        : jumlahSesi;
+
+  const teksBadge = ringkasanAktif
+    ? kueriBersih
+      ? `${ringkasanAktif.tampil}/${ringkasanAktif.total} ${infoAktif.satuan}`
+      : `${ringkasanAktif.total} ${infoAktif.satuan}`
+    : null;
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
+      <View style={styles.topChrome}>
+        <View style={styles.topInner}>
+          <View style={styles.headingRow}>
+            <Text accessibilityRole="header" style={styles.title}>
+              {infoAktif.judul}
+            </Text>
+            {teksBadge ? (
+              <View style={styles.countBadge}>
+                <Text style={styles.countText}>{teksBadge}</Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.searchInputWrap}>
+            <View accessible={false} style={styles.searchIcon}>
+              <View style={styles.searchGlass} />
+              <View style={styles.searchHandle} />
+            </View>
+            <TextInput
+              value={kataKunci}
+              onChangeText={setKataKunci}
+              placeholder={infoAktif.placeholder}
+              placeholderTextColor={warna.placeholder}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.searchInput}
+            />
+            {kataKunci.length > 0 ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Hapus pencarian"
+                onPress={() => setKataKunci("")}
+                style={styles.searchClearBtn}
+              >
+                <Text style={styles.searchClearText}>×</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <View accessibilityRole="tablist" style={styles.segmentWrap}>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tabAktif === "lab" }}
+              onPress={() => ubahTab("lab")}
+              style={[styles.segmentBtn, tabAktif === "lab" && styles.segmentBtnActive]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.segmentText,
+                  tabAktif === "lab" && styles.segmentTextActive,
+                ]}
+              >
+                Lab
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tabAktif === "kelas" }}
+              onPress={() => ubahTab("kelas")}
+              style={[styles.segmentBtn, tabAktif === "kelas" && styles.segmentBtnActive]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.segmentText,
+                  tabAktif === "kelas" && styles.segmentTextActive,
+                ]}
+              >
+                Kelas
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tabAktif === "sesi" }}
+              onPress={() => ubahTab("sesi")}
+              style={[styles.segmentBtn, tabAktif === "sesi" && styles.segmentBtnActive]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.segmentText,
+                  tabAktif === "sesi" && styles.segmentTextActive,
+                ]}
+              >
+                Sesi
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
       {tabAktif === "kelas" ? (
-        <KelolaKelasAslab headerTop={segmen} />
+        <KelolaKelasAslab
+          kataKunci={kataKunci}
+          onResetCari={() => setKataKunci("")}
+          onJumlahBerubah={setJumlahKelas}
+        />
       ) : tabAktif === "sesi" ? (
-        <KelolaSesiAslab headerTop={segmen} />
+        <KelolaSesiAslab
+          kataKunci={kataKunci}
+          onResetCari={() => setKataKunci("")}
+          onJumlahBerubah={setJumlahSesi}
+        />
       ) : (
         <>
           <FlatList
-            data={lab}
+            data={labTampil}
             keyExtractor={(item) => item.id ?? ""}
-            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: Math.max(insets.bottom, 16) + 116 },
+            ]}
             ItemSeparatorComponent={() => <View style={styles.separator} />}
             ListHeaderComponent={
-              <View style={styles.header}>
-                {segmen}
-                <View style={styles.headingRow}>
-                  <Text accessibilityRole="header" style={styles.title}>
-                    Laboratorium
-                  </Text>
-                  <View style={styles.countBadge}>
-                    <Text style={styles.countText}>{lab.length} lab</Text>
-                  </View>
-                </View>
+              <View style={styles.listHeader}>
                 <TouchableOpacity
                   style={styles.primaryBtn}
                   onPress={() => {
@@ -212,6 +321,20 @@ export default function LabAslabScreen() {
             ListEmptyComponent={
               loading ? (
                 <Loading label="Memuat daftar laboratorium..." />
+              ) : kueriBersih ? (
+                <View style={styles.emptyBox}>
+                  <Text style={styles.emptyTitle}>Laboratorium tidak ditemukan</Text>
+                  <Text style={styles.emptyDesc}>
+                    Tidak ada laboratorium yang cocok dengan “{kataKunci.trim()}”.
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={() => setKataKunci("")}
+                    style={styles.emptyActionBtn}
+                  >
+                    <Text style={styles.emptyActionText}>Reset pencarian</Text>
+                  </TouchableOpacity>
+                </View>
               ) : (
                 <Empty
                   title="Belum ada laboratorium"
@@ -251,15 +374,88 @@ export default function LabAslabScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: warna.latar },
-  content: {
-    flexGrow: 1,
+  topChrome: {
+    backgroundColor: warna.latar,
+    borderBottomWidth: 1,
+    borderBottomColor: warna.garis,
+  },
+  topInner: {
     width: "100%",
     maxWidth: 640,
     alignSelf: "center",
-    padding: 20,
-    paddingBottom: 112,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 14,
+    gap: 12,
   },
-  header: { marginBottom: 20, gap: 12 },
+  headingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  title: { color: warna.teks, fontSize: 26, lineHeight: 32, fontWeight: "800" },
+  countBadge: {
+    backgroundColor: warna.permukaan,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: radius.pil,
+  },
+  countText: { color: warna.utama, fontSize: 12, fontWeight: "700" },
+  searchInputWrap: {
+    minHeight: 46,
+    borderRadius: radius.kecil,
+    backgroundColor: warna.permukaanLembut,
+    borderWidth: 1,
+    borderColor: warna.garis,
+    paddingLeft: 14,
+    paddingRight: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  searchIcon: {
+    width: 16,
+    height: 16,
+    position: "relative",
+  },
+  searchGlass: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1.8,
+    borderColor: warna.teksRedup,
+  },
+  searchHandle: {
+    position: "absolute",
+    right: 1,
+    bottom: 1,
+    width: 6,
+    height: 1.8,
+    borderRadius: 1,
+    backgroundColor: warna.teksRedup,
+    transform: [{ rotate: "45deg" }],
+  },
+  searchInput: {
+    flex: 1,
+    color: warna.teks,
+    fontSize: 14,
+    paddingVertical: 10,
+  },
+  searchClearBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.pil,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  searchClearText: {
+    color: warna.teksRedup,
+    fontSize: 18,
+    lineHeight: 20,
+    fontWeight: "700",
+  },
   segmentWrap: {
     flexDirection: "row",
     backgroundColor: warna.permukaanLembut,
@@ -270,7 +466,7 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 40,
     borderRadius: radius.pil,
     alignItems: "center",
     justifyContent: "center",
@@ -278,15 +474,15 @@ const styles = StyleSheet.create({
   segmentBtnActive: { backgroundColor: warna.utama },
   segmentText: { color: warna.teksIsi, fontSize: 13, fontWeight: "700" },
   segmentTextActive: { color: warna.utamaTeks },
-  headingRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 },
-  title: { color: warna.teks, fontSize: 28, lineHeight: 36, fontWeight: "800" },
-  countBadge: {
-    backgroundColor: warna.permukaan,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: radius.pil,
+  content: {
+    flexGrow: 1,
+    width: "100%",
+    maxWidth: 640,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 16,
   },
-  countText: { color: warna.utama, fontSize: 12, fontWeight: "700" },
+  listHeader: { marginBottom: 16, gap: 12 },
   primaryBtn: {
     minHeight: 46,
     paddingHorizontal: 18,
@@ -295,7 +491,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "flex-start",
-    marginTop: 4,
   },
   primaryText: { color: warna.utamaTeks, fontSize: 14, fontWeight: "700" },
   separator: { height: 14 },
@@ -334,4 +529,39 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   deleteText: { color: warna.error, fontSize: 13, fontWeight: "700" },
+  emptyBox: {
+    backgroundColor: warna.kartuKaca,
+    borderWidth: 1,
+    borderColor: warna.garis,
+    borderRadius: radius.kartu,
+    padding: 24,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyTitle: {
+    color: warna.teks,
+    fontSize: 16,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  emptyDesc: {
+    color: warna.teksRedup,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: "center",
+  },
+  emptyActionBtn: {
+    marginTop: 6,
+    minHeight: 40,
+    paddingHorizontal: 18,
+    borderRadius: radius.pil,
+    backgroundColor: warna.utama,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyActionText: {
+    color: warna.utamaTeks,
+    fontSize: 13,
+    fontWeight: "700",
+  },
 });
