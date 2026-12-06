@@ -1,6 +1,7 @@
 // src/lib/denda.ts
-// Kontrak PM Sprint 4 (SRS-21): perhitungan keterlambatan (grace period), ID tagihan
-// deterministik, dan format nominal rupiah. Dipakai tampilan & diverifikasi ulang di backend.
+// Peran: Utilitas murni untuk perhitungan keterlambatan (grace period), pembuatan ID tagihan deterministik, dan format Rupiah (SRS-21).
+// Alur: Dipakai di layar presensi, layar denda praktikan, dan `src/lib/templateBulk.ts` untuk konstanta default serta pratinjau;
+// perhitungan final denda dan pembuatan dokumen `fines/{sessionId}_{uid}` tetap diverifikasi ulang di backend.
 import type { StatusKetepatan } from "../types";
 
 export const GRACE_PERIOD_DEFAULT_MENIT = 15;
@@ -15,6 +16,7 @@ export interface HasilKeterlambatan {
   batasTepatWaktu: Date | null;
 }
 
+/** Mengonversi berbagai bentuk waktu (`Date`, epoch ms, atau Firestore `Timestamp`) menjadi milidetik epoch yang valid. */
 function keTimestampMs(nilai: Date | number | { toDate?: () => Date } | null | undefined): number | null {
   if (nilai == null) return null;
   if (typeof nilai === "number") return Number.isFinite(nilai) ? nilai : null;
@@ -91,6 +93,7 @@ export function hitungKeterlambatan(
   };
 }
 
+/** Memformat angka nominal menjadi string mata uang Rupiah bertitik ribuan (contoh: `Rp5.000`). */
 export function formatRupiah(nominal: number | null | undefined): string {
   if (nominal == null || !Number.isFinite(nominal) || nominal < 0) {
     return "Rp0";

@@ -1,5 +1,10 @@
-// src/app/praktikan/presensi/[sessionId].tsx
-// SRS-09, SRS-10, SRS-15 — halaman presensi khusus berbasis validasi lokasi.
+/**
+ * Layar Presensi Berbasis Validasi Lokasi Praktikan (`/praktikan/presensi/[sessionId]`, SRS-09/10/15):
+ * memvalidasi koordinat GPS perangkat terhadap radius laboratorium sesi (`useLokasiPerangkat`,
+ * `useLabSesi`, `cekDalamRadius`) sebelum membuka `FormPresensi` untuk mencatat kehadiran ke
+ * Firestore (`attendance` via `catatPresensiPraktikan`). Dipanggil dari `/praktikan/[sesiId]`
+ * dan menavigasi kembali ke `/praktikan/[sesiId]`, `/praktikan/riwayat`, `/praktikan`, atau `/`.
+ */
 import { Link, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -24,11 +29,14 @@ import {
   evaluasiPresensiLokasi,
 } from "../../../utils/presensiPraktikan";
 
+// Komponen utama layar presensi lokasi untuk satu sesi praktikum milik praktikan
 export default function PresensiLokasiScreen() {
+  // Membaca parameter dinamis sessionId dari URL rute
   const { sessionId } = useLocalSearchParams<{ sessionId?: string | string[] }>();
   const id = typeof sessionId === "string" ? sessionId.trim() : undefined;
   const { user, role, loading: loadingAuth } = useAuth();
   const uid = !loadingAuth && role === "PRAKTIKAN" && id ? user?.uid : undefined;
+  // Memuat jadwal kelas praktikan untuk memastikan sesi memang termasuk kelas yang diikutinya
   const { sesi: daftarSesi, mapKelas, loading, error, dariCache, cobaLagi } = useJadwalPraktikan(uid);
 
   if (loadingAuth) {
@@ -55,6 +63,7 @@ export default function PresensiLokasiScreen() {
                   : "Identitas akun belum lengkap. Silakan masuk ulang."}
             </Text>
           </View>
+          {/* Mengarahkan kembali ke halaman masuk (/) bila bukan akun praktikan */}
           <Link href="/" replace asChild>
             <TouchableOpacity style={styles.secondaryButton} accessibilityRole="link">
               <Text style={styles.secondaryText}>{user ? "Kembali" : "Ke halaman masuk"}</Text>
@@ -77,6 +86,7 @@ export default function PresensiLokasiScreen() {
     <SafeAreaView style={styles.page} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
+          {/* Tombol kembali menuju detail sesi (/praktikan/[sesiId]) atau beranda (/praktikan) */}
           <Link href={tujuanKembali} replace asChild>
             <TouchableOpacity
               style={styles.backCircle}
@@ -92,6 +102,7 @@ export default function PresensiLokasiScreen() {
         {error ? (
           <View style={styles.feedback}>
             <ErrorBanner message={error} />
+            {/* Aksi memuat ulang data jadwal bila terjadi galat */}
             <TouchableOpacity onPress={cobaLagi} style={styles.secondaryButton} accessibilityRole="button">
               <Text style={styles.secondaryText}>Coba lagi</Text>
             </TouchableOpacity>
@@ -128,6 +139,7 @@ export default function PresensiLokasiScreen() {
               onCobaLagiJadwal={cobaLagi}
             />
 
+            {/* Tautan sekunder ke detail sesi (/praktikan/[sesiId]) dan riwayat kehadiran (/praktikan/riwayat) */}
             <View style={styles.linkGroup}>
               <Link href={{ pathname: "/praktikan/[sesiId]", params: { sesiId: id! } }} replace asChild>
                 <TouchableOpacity style={styles.secondaryButton} accessibilityRole="link">
@@ -155,6 +167,7 @@ export default function PresensiLokasiScreen() {
   );
 }
 
+// Subkomponen inti yang mengevaluasi izin/koordinat GPS, jarak radius lab, dan pengiriman presensi
 export function BagianPresensiLokasi({
   uid,
   sesi,
@@ -170,6 +183,7 @@ export function BagianPresensiLokasi({
   const [percobaanLokasi, setPercobaanLokasi] = useState(0);
   const [timeoutUntukPercobaan, setTimeoutUntukPercobaan] = useState<number | null>(null);
 
+  // Langganan catatan presensi praktikan, detail koordinat lab sesi, dan lokasi GPS perangkat
   const hasil = usePresensiPraktikan(uid, sesi.id ? [sesi.id] : []);
   const presensi = sesi.id ? hasil.catatan.get(sesi.id) : undefined;
   const labId = ambilLabIdSesi(sesi);
@@ -180,6 +194,7 @@ export function BagianPresensiLokasi({
   const sedangMencariLokasi = lokasiAktif && lokasi.status === "memuat" && !lokasi.koordinat;
   const lokasiTimeout = sedangMencariLokasi && timeoutUntukPercobaan === percobaanLokasi;
 
+  // Timer batas tunggu pencarian sinyal GPS agar pengguna mendapat opsi muat ulang bila terlalu lama
   useEffect(() => {
     if (!sedangMencariLokasi) return;
     const targetPercobaan = percobaanLokasi;
@@ -189,6 +204,7 @@ export function BagianPresensiLokasi({
     return () => clearTimeout(timer);
   }, [sedangMencariLokasi, percobaanLokasi]);
 
+  // Menentukan kelayakan presensi berdasarkan status sesi, koneksi server, data lab, dan jarak radius GPS
   const evaluasi = evaluasiPresensiLokasi({
     sesi,
     presensi,
@@ -203,20 +219,24 @@ export function BagianPresensiLokasi({
     cekDalamRadius,
   });
 
+  // Meminta izin akses lokasi perangkat ulang dan me-reset timer pencarian GPS
   const mintaIzinLokasi = () => {
     setPercobaanLokasi((nilai) => nilai + 1);
     lokasi.mintaIzin();
   };
 
+  // Mengambil ulang posisi GPS terbaru perangkat
   const muatUlangLokasi = () => {
     setPercobaanLokasi((nilai) => nilai + 1);
     lokasi.muatUlang();
   };
 
+  // Membuka pengaturan sistem perangkat agar praktikan bisa mengaktifkan izin lokasi secara manual
   const bukaPengaturan = () => {
     void Linking.openSettings().catch(() => {});
   };
 
+  // Memuat ulang seluruh sumber data terkait presensi (jadwal, catatan presensi, dan koordinat lab)
   const cobaLagiData = () => {
     onCobaLagiJadwal();
     hasil.cobaLagi();
@@ -259,6 +279,7 @@ export function BagianPresensiLokasi({
     <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.sectionTitle}>Validasi lokasi & presensi</Text>
       <View style={styles.feedback}>
+        {/* Kartu status validasi GPS & jarak ke lab beserta tombol aksi pemulihan */}
         <KartuStatusLokasi
           evaluasi={evaluasi}
           lab={labState.lab}
@@ -268,6 +289,7 @@ export function BagianPresensiLokasi({
           onCobaLagiData={cobaLagiData}
         />
 
+        {/* Membuka modal FormPresensi bila evaluasi lokasi dinyatakan memenuhi syarat radius */}
         <TouchableOpacity
           onPress={() => setFormTerbuka(true)}
           disabled={!evaluasi.bisaPresensi}
@@ -279,6 +301,7 @@ export function BagianPresensiLokasi({
         </TouchableOpacity>
       </View>
 
+      {/* Modal formulir konfirmasi presensi (catatan & kode) yang menyimpan kehadiran via catatPresensiPraktikan */}
       <FormPresensi
         sesi={sesi}
         visible={formTerbuka}

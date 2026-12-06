@@ -1,6 +1,7 @@
 // src/components/navigasi/BilahTab.tsx
-// Navbar bawah berbentuk pil. Tab aktif melebar dan menampilkan label; tab lain hanya ikon.
-// Dipakai sebagai `tabBar` pada <Tabs> di layout asisten dan praktikan.
+// Komponen bilah navigasi bawah berbentuk pil yang menampilkan tab aktif (ikon + label) dan tab lain (ikon saja).
+// Dipakai sebagai properti `tabBar` pada <Tabs> di layout asisten dan praktikan, merender IkonTab,
+// serta menavigasi pengguna ke route tab yang dipilih melalui `navigateToTab` atau `navigation.navigate`.
 import { useEffect, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,6 +36,7 @@ type BilahTabProps = {
   alias?: Record<string, string>;
 };
 
+// Komponen utama bilah tab bawah yang menyelaraskan route aktif, alias tab, dan visibilitas saat keyboard tampil.
 export function BilahTab({
   state,
   emitter,
@@ -61,6 +63,7 @@ export function BilahTab({
   const namaAktif = state.routes[state.index]?.name ?? "";
   const disorot = alias[namaAktif] ?? namaAktif;
 
+  // Handler klik tab: memancarkan event `tabPress`, lalu mengarahkan navigator ke route tab tujuan.
   const tekan = (nama: string) => {
     const route = state.routes.find((r: RouteTab) => r.name === nama);
     if (!route) return;
@@ -83,6 +86,7 @@ export function BilahTab({
       pointerEvents="box-none"
       style={[styles.luar, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}
     >
+      {/* Wadah bilah tab mengambang berbentuk pil yang merender daftar tombol tab */}
       <View accessibilityRole="tablist" style={styles.pil}>
         {item.map((tab: ItemTab) => {
           const aktif = disorot === tab.name;

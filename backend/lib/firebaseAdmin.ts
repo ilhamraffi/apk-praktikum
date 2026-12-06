@@ -1,12 +1,15 @@
 // backend/lib/firebaseAdmin.ts
-// Inisialisasi Firebase Admin SDK dari environment variable Vercel, verifikasi
-// Firebase ID Token (Bearer), dan pengirim push notification FCM.
+// Peran: Modul helper Firebase Admin SDK untuk backend serverless Vercel (inisialisasi singleton, akses Firestore,
+// verifikasi Bearer Firebase ID Token, dan pengiriman push notification FCM multicast).
+// Alur terhubung: Diimpor oleh seluruh endpoint `backend/api/**` (`presensi/catat.ts`, `pembayaran/buat.ts`,
+// `midtrans/webhook.ts`, `notifikasi/kirim.ts`); membaca `users/{uid}/fcmTokens` dan menghapus token kedaluwarsa.
 import type { VercelRequest } from "@vercel/node";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 
+// Membaca dan mem-parsing kredensial Service Account dari env `FIREBASE_SERVICE_ACCOUNT_JSON` (format JSON mentah atau base64).
 function parseServiceAccount(): Record<string, string> {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
   if (!raw) {
@@ -25,6 +28,7 @@ function parseServiceAccount(): Record<string, string> {
   return parsed;
 }
 
+// Memastikan instance Firebase Admin App hanya diinisialisasi sekali (pola singleton untuk serverless reuse).
 function pastikanApp(): void {
   if (getApps().length > 0) return;
   initializeApp({
@@ -32,11 +36,13 @@ function pastikanApp(): void {
   });
 }
 
+// Mengembalikan instance Firestore Admin yang siap dipakai oleh handler endpoint backend.
 export function ambilDb() {
   pastikanApp();
   return getFirestore();
 }
 
+// Mengekstrak header `Authorization: Bearer <idToken>` dan memverifikasinya lewat Firebase Auth Admin.
 export async function verifikasiBearerToken(
   req: VercelRequest,
 ): Promise<DecodedIdToken> {
@@ -56,6 +62,7 @@ export async function verifikasiBearerToken(
   }
 }
 
+// Mengumpulkan seluruh token perangkat dari `users/{uid}/fcmTokens`, mengirim FCM multicast, dan membersihkan token tidak valid.
 export async function kirimNotifikasiKeUids(
   uids: string[],
   pesan: {

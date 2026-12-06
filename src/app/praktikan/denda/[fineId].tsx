@@ -1,6 +1,10 @@
-// src/app/praktikan/denda/[fineId].tsx
-// SRS-22: rincian 1 tagihan denda, inisiasi Midtrans Snap Sandbox melalui backend,
-// dan pemantauan status real-time hasil verifikasi webhook.
+/**
+ * Layar Rincian 1 Tagihan Denda Praktikan (`/praktikan/denda/[fineId]`, SRS-22): menampilkan
+ * detail keterlambatan & nominal, memulai atau melanjutkan checkout Midtrans Snap Sandbox melalui
+ * endpoint backend `buatTransaksiDenda`, serta memantau pembaruan status real-time hasil webhook
+ * dari koleksi Firestore `fines` & `payments`. Dipanggil dari `/praktikan/denda` dan menavigasi
+ * kembali ke `/praktikan/denda`, ke `/praktikan/pembayaran`, atau ke `/`.
+ */
 import { Link, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -31,12 +35,15 @@ import {
   urlPembayaranAman,
 } from "../../../utils/pembayaranPraktikan";
 
+// Komponen utama layar detail dan pembayaran satu tagihan denda
 export default function DetailDendaPraktikanScreen() {
+  // Membaca parameter dinamis fineId dari URL rute
   const { fineId } = useLocalSearchParams<{ fineId?: string | string[] }>();
   const id = typeof fineId === "string" ? fineId.trim() : "";
   const { user, role, loading: loadingAuth } = useAuth();
   const uid = !loadingAuth && role === "PRAKTIKAN" && id ? user?.uid : undefined;
 
+  // Langganan real-time tagihan dan daftar transaksi pembayaran milik praktikan
   const {
     mapTagihan,
     mapPembayaranPerTagihan,
@@ -52,6 +59,7 @@ export default function DetailDendaPraktikanScreen() {
   const kunciBayarRef = useRef(false);
   const aktifRef = useRef(true);
 
+  // Melacak lifecycle mount untuk mencegah setState saat layar sudah ditutup
   useEffect(() => {
     aktifRef.current = true;
     return () => {
@@ -65,6 +73,7 @@ export default function DetailDendaPraktikanScreen() {
     [id, mapPembayaranPerTagihan],
   );
 
+  // Mencari transaksi pending terakhir milik tagihan ini agar bisa dilanjutkan tanpa buat order baru
   const transaksiPendingTerakhir = useMemo(() => {
     if (!tagihan || tagihan.status !== "pending" || !tagihan.orderIdTerakhir) {
       return null;
@@ -78,6 +87,7 @@ export default function DetailDendaPraktikanScreen() {
 
   const urlTertundaAman = urlPembayaranAman(transaksiPendingTerakhir?.redirectUrl);
 
+  // Membuka halaman pembayaran Midtrans Snap di browser in-app dan menampilkan info sinkronisasi webhook
   const bukaHalamanMidtrans = async (url: string) => {
     await WebBrowser.openBrowserAsync(url);
     if (aktifRef.current) {
@@ -87,6 +97,7 @@ export default function DetailDendaPraktikanScreen() {
     }
   };
 
+  // Melanjutkan tautan pembayaran Midtrans yang masih berstatus pending
   const lanjutkanTransaksiTertunda = async () => {
     if (!urlTertundaAman || kunciBayarRef.current) return;
     kunciBayarRef.current = true;
@@ -103,6 +114,7 @@ export default function DetailDendaPraktikanScreen() {
     }
   };
 
+  // Meminta backend membuat order transaksi Midtrans baru untuk fineId lalu membukanya di WebBrowser
   const mulaiPembayaranBaru = async () => {
     if (!tagihan?.id || tagihan.status === "success" || kunciBayarRef.current) return;
     kunciBayarRef.current = true;
@@ -140,6 +152,7 @@ export default function DetailDendaPraktikanScreen() {
             title={!user ? "Belum masuk" : "Akses tidak tersedia"}
             description="Rincian tagihan ini hanya tersedia untuk akun praktikan."
           />
+          {/* Mengarahkan kembali ke halaman masuk (/) bila peran tidak sesuai */}
           <Link href="/" replace asChild>
             <TouchableOpacity style={styles.primaryButton} accessibilityRole="link">
               <Text style={styles.primaryButtonText}>
@@ -158,6 +171,7 @@ export default function DetailDendaPraktikanScreen() {
     <SafeAreaView style={styles.page} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
+          {/* Tombol kembali menuju daftar tagihan denda (/praktikan/denda) */}
           <Link href="/praktikan/denda" replace asChild>
             <TouchableOpacity
               style={styles.backCircle}
@@ -181,6 +195,7 @@ export default function DetailDendaPraktikanScreen() {
         {error ? (
           <View style={styles.feedback}>
             <ErrorBanner message={error} />
+            {/* Aksi memuat ulang data tagihan & transaksi jika gagal */}
             <TouchableOpacity
               onPress={cobaLagi}
               style={styles.secondaryButton}
@@ -197,6 +212,7 @@ export default function DetailDendaPraktikanScreen() {
               title="Tagihan tidak ditemukan"
               description="Tagihan denda tidak tersedia atau bukan milik akunmu."
             />
+            {/* Kembali ke daftar tagihan (/praktikan/denda) bila fineId tidak ditemukan */}
             <Link href="/praktikan/denda" replace asChild>
               <TouchableOpacity style={styles.secondaryButton} accessibilityRole="link">
                 <Text style={styles.secondaryButtonText}>Kembali ke daftar tagihan</Text>
@@ -272,6 +288,7 @@ export default function DetailDendaPraktikanScreen() {
             {tagihan.status === "success" ? (
               <View style={styles.successCard}>
                 <Text style={styles.successTitle}>Tagihan sudah lunas</Text>
+                {/* Navigasi menuju halaman riwayat seluruh pembayaran (/praktikan/pembayaran) */}
                 <Link href="/praktikan/pembayaran" asChild>
                   <TouchableOpacity
                     accessibilityRole="link"
@@ -283,6 +300,7 @@ export default function DetailDendaPraktikanScreen() {
                 </Link>
               </View>
             ) : (
+              /* Panel aksi pembayaran Midtrans: lanjutkan order pending atau buat transaksi baru */
               <View style={styles.actionCard}>
                 {urlTertundaAman ? (
                   <>

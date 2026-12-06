@@ -1,3 +1,7 @@
+// src/components/asisten/KonfirmasiBukaSesi.tsx
+// Dialog modal konfirmasi sebelum asisten membuka atau membuka kembali sesi
+// praktikum (termasuk menampilkan peringatan jika ada sesi lain aktif di lab sama).
+// Dipanggil oleh PembukaanSesi.tsx dan meneruskan keputusan ke `onBatal` / `onKonfirmasi`.
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { warna } from "../../theme";
@@ -13,6 +17,7 @@ type KonfirmasiBukaSesiProps = {
   onKonfirmasi: () => void;
 };
 
+// Komponen dialog modal konfirmasi pembukaan sesi dengan pesan & label dinamis.
 export function KonfirmasiBukaSesi({
   visible,
   namaPraktikum,
@@ -48,6 +53,7 @@ export function KonfirmasiBukaSesi({
             ) : null}
             <Text style={styles.description}>{deskripsi}</Text>
             <View style={styles.actions}>
+              {/* Menutup dialog konfirmasi tanpa mengubah status sesi */}
               <Pressable
                 accessibilityRole="button"
                 onPress={onBatal}
@@ -59,6 +65,7 @@ export function KonfirmasiBukaSesi({
               >
                 <Text style={styles.cancelText}>Batal</Text>
               </Pressable>
+              {/* Memicu callback onKonfirmasi untuk membuka sesi di PembukaanSesi.tsx */}
               <Pressable
                 accessibilityRole="button"
                 onPress={onKonfirmasi}

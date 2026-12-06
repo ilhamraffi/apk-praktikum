@@ -1,4 +1,9 @@
-// src/app/login.tsx
+/*
+ * Layar login akun kampus (`/login`).
+ * Memvalidasi email & kata sandi lalu memanggil `signIn` dari AuthContext (Firebase Auth + koleksi `users`);
+ * setelah login berhasil, RouteGuard di `src/app/_layout.tsx` mengarahkan ke `/pilih-peran`.
+ * Juga menyediakan tautan pendaftaran akun praktikan baru menuju `/register`.
+ */
 import { Link } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -12,6 +17,7 @@ import { errEmail, errSandi } from "../utils/validasiAkun";
 
 const logoBrand = require("../../assets/images/brand-logo.png");
 
+// Layar formulir masuk ke akun kampus HadirLab.
 export default function LoginScreen() {
   const { signIn, loading } = useAuth();
   const [email, setEmail] = useState("");
@@ -24,6 +30,7 @@ export default function LoginScreen() {
   const errorEmail = dicoba ? errEmail(email) : "";
   const errorSandi = dicoba ? errSandi(password) : "";
 
+  // Memvalidasi input email & sandi lalu menjalankan autentikasi Firebase via AuthContext.signIn.
   const handleMasuk = async () => {
     setDicoba(true);
     setErrorMessage("");
@@ -88,6 +95,7 @@ export default function LoginScreen() {
 
           {errorMessage ? <Text style={styles.errorBox}>{errorMessage}</Text> : null}
 
+          {/* Tombol kirim login: memicu handleMasuk untuk autentikasi ke Firebase Auth */}
           <Pressable
             accessibilityRole="button"
             onPress={handleMasuk}
@@ -98,6 +106,7 @@ export default function LoginScreen() {
           </Pressable>
         </View>
 
+        {/* Tautan navigasi menuju layar pendaftaran akun praktikan (/register) */}
         <View style={styles.footer}>
           <Text style={styles.footerLabel}>Belum memiliki akses?</Text>
           <Link href="/register" style={styles.link}>

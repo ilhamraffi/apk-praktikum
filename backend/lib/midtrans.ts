@@ -1,6 +1,8 @@
 // backend/lib/midtrans.ts
-// Integrasi Midtrans Snap Sandbox & verifikasi signature SHA-512 webhook.
-// MIDTRANS_SERVER_KEY hanya dibaca dari environment variable server.
+// Peran: Modul klien & utilitas integrasi Midtrans Snap Sandbox/Production, pembatalan transaksi pending,
+// verifikasi signature SHA-512 webhook, pemetaan status, dan renderer HTML halaman finish pembayaran.
+// Alur terhubung: Diimpor oleh endpoint `backend/api/pembayaran/buat.ts`, `backend/api/pembayaran/selesai.ts`,
+// dan `backend/api/midtrans/webhook.ts`. `MIDTRANS_SERVER_KEY` hanya dibaca dari environment variable server.
 import crypto from "node:crypto";
 
 export type StatusPembayaran = "pending" | "success" | "failed";
@@ -46,6 +48,7 @@ export interface OpsiHalamanSelesaiPembayaran {
   appScheme?: string;
 }
 
+/** Membaca `MIDTRANS_SERVER_KEY` dari env server untuk Basic Auth ke API Snap & Core Midtrans. */
 export function ambilServerKeyMidtrans(): string {
   const key = process.env.MIDTRANS_SERVER_KEY?.trim();
   if (!key) {
@@ -79,6 +82,7 @@ export function ambilDaftarKunciSignatureMidtrans(): string[] {
   return unik;
 }
 
+/** Mengembalikan endpoint URL Midtrans Snap (Production vs Sandbox sesuai `MIDTRANS_IS_PRODUCTION`). */
 export function ambilUrlSnapMidtrans(): string {
   const isProd = process.env.MIDTRANS_IS_PRODUCTION === "true";
   return isProd
@@ -86,6 +90,7 @@ export function ambilUrlSnapMidtrans(): string {
     : "https://app.sandbox.midtrans.com/snap/v1/transactions";
 }
 
+/** Mengembalikan base URL Midtrans Core API v2 untuk operasi pembatalan transaksi (`/v2/{order_id}/cancel`). */
 export function ambilUrlApiMidtrans(): string {
   const isProd = process.env.MIDTRANS_IS_PRODUCTION === "true";
   return isProd
@@ -93,6 +98,7 @@ export function ambilUrlApiMidtrans(): string {
     : "https://api.sandbox.midtrans.com";
 }
 
+// Mengambil nilai pertama dari header HTTP (menangani header multi-nilai dipisahkan koma atau array).
 function ambilHeaderPertama(nilai: string | string[] | undefined): string {
   if (typeof nilai === "string") return nilai.split(",")[0]?.trim() ?? "";
   if (Array.isArray(nilai) && typeof nilai[0] === "string") {
@@ -101,6 +107,7 @@ function ambilHeaderPertama(nilai: string | string[] | undefined): string {
   return "";
 }
 
+// Memastikan URL callback HTTPS publik valid (bukan localhost/127.0.0.1) dan panjangnya <= 255 karakter.
 function validasiUrlHttpsAman(url: string | undefined): string | undefined {
   if (!url) return undefined;
   const bersih = url.trim();
@@ -221,6 +228,10 @@ export function buatOrderIdMidtrans(fineId: string, nowMs = Date.now()): string 
   return `HL-${bersih}-${nowMs}`.slice(0, 50);
 }
 
+/**
+ * Mengirim permintaan `POST /snap/v1/transactions` ke Midtrans untuk membuat sesi pembayaran Snap
+ * dan mengembalikan `{ token, redirectUrl }` yang akan dibuka praktikan di WebBrowser aplikasi.
+ */
 export async function buatTransaksiSnapMidtrans(
   input: PermintaanSnapMidtrans,
 ): Promise<HasilSnapMidtrans> {
@@ -303,6 +314,7 @@ export async function batalkanTransaksiMidtrans(orderId: string): Promise<boolea
   }
 }
 
+// Melakukan HTML-escaping terhadap teks dinamis untuk mencegah injeksi XSS pada halaman finish HTML.
 function escapeHtml(teks: string): string {
   return teks
     .replace(/&/g, "&amp;")
@@ -312,12 +324,14 @@ function escapeHtml(teks: string): string {
     .replace(/'/g, "&#39;");
 }
 
+// Memvalidasi `order_id` dari query string agar hanya berisi karakter alfanumerik/strip/garis bawah (maks 64).
 function sanitasiOrderId(nilai: unknown): string | null {
   if (typeof nilai !== "string") return null;
   const bersih = nilai.trim();
   return /^[A-Za-z0-9_-]{1,64}$/.test(bersih) ? bersih : null;
 }
 
+// Memvalidasi custom URL scheme aplikasi untuk deep-link balik ke HadirLab (default `myapp`).
 function sanitasiSchemeAplikasi(nilai: string | undefined): string {
   const bersih = nilai?.trim().toLowerCase() ?? "";
   return /^[a-z][a-z0-9+.-]{0,31}$/.test(bersih) ? bersih : "myapp";
@@ -372,6 +386,7 @@ export function renderHalamanSelesaiPembayaran(
     ikon = "!";
   }
 
+  // Susun deep-link aplikasi yang mengarahkan praktikan langsung ke layar riwayat pembayaran (`/praktikan/pembayaran`).
   const deepLink = `${scheme}://praktikan/pembayaran`;
   const blokOrder = orderId
     ? `<div class="meta"><span>ID Transaksi</span><strong>${escapeHtml(orderId)}</strong></div>`

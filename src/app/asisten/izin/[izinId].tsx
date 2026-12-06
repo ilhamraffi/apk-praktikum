@@ -1,3 +1,9 @@
+/**
+ * Layar detail & keputusan pengajuan izin oleh Asisten (`/asisten/izin/[izinId]`).
+ * Dipanggil dari kartu daftar izin (`/asisten/izin`), membaca detail pengajuan dari Firestore
+ * lewat `useDetailIzinAsisten`, menampilkan aksi setujui/tolak melalui `KeputusanPengajuanIzin`,
+ * serta menyediakan navigasi kembali (dismissTo) ke `/asisten/izin`.
+ */
 import { Link, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,18 +15,22 @@ import { useDetailIzinAsisten } from "../../../hooks/useIzinAsisten";
 import { formatWaktuIzin, ringkasIdIzin } from "../../../utils/izinAsisten";
 import { warna } from "../../../theme";
 
+// Komponen root rute yang mengambil parameter izinId dan memeriksa akses asisten
 export default function DetailIzinAsistenScreen() {
   const { izinId } = useLocalSearchParams<{ izinId?: string | string[] }>();
   const id = typeof izinId === "string" ? izinId : "";
   return <AksesIzinAsisten>{(uid) => <DetailIzin key={`${uid}:${id}`} asistenUid={uid} izinId={id} />}</AksesIzinAsisten>;
 }
 
+// Menampilkan detail alasan, bukti, riwayat keputusan, dan panel aksi persetujuan/penolakan izin
 function DetailIzin({ asistenUid, izinId }: { asistenUid: string; izinId: string }) {
+  // Langganan real-time dokumen pengajuan izin berdasarkan izinId
   const hasil = useDetailIzinAsisten(asistenUid, izinId);
   const pengajuan = hasil.pengajuan;
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.content}>
+        {/* Navigasi kembali ke daftar pengajuan izin (/asisten/izin) */}
         <Link href="/asisten/izin" dismissTo asChild>
           <TouchableOpacity accessibilityRole="link" style={styles.linkButton}><Text style={styles.link}>Kembali ke daftar izin</Text></TouchableOpacity>
         </Link>
@@ -28,6 +38,7 @@ function DetailIzin({ asistenUid, izinId }: { asistenUid: string; izinId: string
         {hasil.error ? (
           <View style={styles.section}>
             <ErrorBanner message={hasil.error} />
+            {/* Aksi memuat ulang dokumen detail izin saat terjadi galat */}
             <TouchableOpacity accessibilityRole="button" onPress={hasil.cobaLagi} style={styles.linkButton}><Text style={styles.link}>Coba lagi</Text></TouchableOpacity>
           </View>
         ) : hasil.loading ? <Loading label="Memuat pengajuan izin..." /> : !pengajuan ? (
@@ -48,6 +59,7 @@ function DetailIzin({ asistenUid, izinId }: { asistenUid: string; izinId: string
                 </View>
               ) : null}
             </View>
+            {/* Panel keputusan asisten untuk menyetujui atau menolak pengajuan izin */}
             <KeputusanPengajuanIzin key={`${asistenUid}:${pengajuan.id}`} asistenUid={asistenUid} pengajuan={pengajuan} dariCache={hasil.dariCache} tertunda={hasil.tertunda} />
           </>
         )}

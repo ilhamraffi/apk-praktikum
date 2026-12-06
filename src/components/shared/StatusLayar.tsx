@@ -1,8 +1,10 @@
 // src/components/shared/StatusLayar.tsx
-// Komponen status bersama: Loading, Empty, ErrorBanner (scaffold PM).
+// Kumpulan komponen indikator status layar bersama: `Loading`, `Empty`, dan `ErrorBanner`.
+// Dipakai ulang di seluruh layar asisten dan praktikan untuk menampilkan kondisi pemuatan data, daftar kosong, atau pesan galat.
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { warna } from "../../theme";
 
+// Menampilkan indikator pemuatan (spinner) beserta teks status di tengah area konten.
 export function Loading({ label = "Memuat data..." }: { label?: string }) {
   return (
     <View style={styles.center}>
@@ -12,6 +14,7 @@ export function Loading({ label = "Memuat data..." }: { label?: string }) {
   );
 }
 
+// Menampilkan kartu keadaan kosong dengan judul dan deskripsi opsional ketika tidak ada data.
 export function Empty({
   title,
   description,
@@ -29,6 +32,7 @@ export function Empty({
   );
 }
 
+// Menampilkan banner peringatan kesalahan dengan peran aksesibilitas alert.
 export function ErrorBanner({ message }: { message: string }) {
   return (
     <View accessibilityRole="alert" style={styles.errorCard}>

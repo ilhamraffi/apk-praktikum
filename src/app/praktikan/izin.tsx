@@ -1,3 +1,10 @@
+/**
+ * Layar Pengajuan & Status Izin Praktikan (`/praktikan/izin`): memungkinkan praktikan
+ * mengajukan izin ketidakhadiran pada sesi tertentu (lewat query `sesiId` + `FormIzin`),
+ * memantau status persetujuan serta hasil analisis AI (`HasilAnalisisIzin`, `AnalisisUlangIzin`).
+ * Dipanggil dari detail sesi (`/praktikan/[sesiId]`), membaca/menulis Firestore `classes`,
+ * `sessions`, dan `leave_requests`/`izin`, serta menavigasi kembali ke `/praktikan` atau ke `/praktikan/izin?sesiId=...`.
+ */
 import { Link, useLocalSearchParams } from "expo-router";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,11 +20,14 @@ import { sesiSudahSelesai, teksWaktuSesi } from "../../utils/waktuSesi";
 import { warna } from "../../theme";
 
 
+// Komponen utama layar pengajuan izin dan pemantauan status izin praktikan
 export default function IzinPraktikanScreen() {
+  // Parameter opsional sesiId untuk langsung membuka FormIzin pada sesi yang dipilih
   const { sesiId } = useLocalSearchParams<{ sesiId?: string | string[] }>();
   const targetId = typeof sesiId === "string" ? sesiId : undefined;
   const { user, role, loading: loadingAuth } = useAuth();
   const uid = !loadingAuth && role === "PRAKTIKAN" ? user?.uid : undefined;
+  // Langganan real-time jadwal kelas praktikan dan daftar pengajuan izin miliknya
   const jadwal = useJadwalPraktikan(uid);
   const izin = useDaftarIzinPraktikan(uid);
 
@@ -26,6 +36,7 @@ export default function IzinPraktikanScreen() {
     return <SafeAreaView style={styles.page} edges={["top"]}><View style={styles.content}><Empty title="Akses tidak tersedia" description="Halaman izin hanya tersedia untuk Praktikan." /></View></SafeAreaView>;
   }
 
+  // Mencocokkan sesi target dari parameter URL dan mengecek apakah izin sudah pernah diajukan
   const sesiTarget = targetId ? jadwal.sesi.find((item) => item.id === targetId) : undefined;
   const sudahMengajukan = targetId ? izin.izin.some((item) => item.sessionId === targetId) : false;
 
@@ -37,6 +48,7 @@ export default function IzinPraktikanScreen() {
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.header}>
+            {/* Tombol kembali menuju beranda jadwal praktikan (/praktikan) */}
             <Link href="/praktikan" replace asChild>
               <TouchableOpacity style={styles.back}><Text style={styles.link}>‹ Kembali ke jadwal</Text></TouchableOpacity>
             </Link>
@@ -46,6 +58,7 @@ export default function IzinPraktikanScreen() {
             {izin.error ? <ErrorBanner message={izin.error} /> : null}
             {jadwal.error ? <ErrorBanner message={jadwal.error} /> : null}
             {targetId && !jadwal.loading && !sesiTarget ? <ErrorBanner message="Sesi tidak ditemukan atau bukan bagian dari kelasmu." /> : null}
+            {/* Menampilkan FormIzin bila sesi target valid, belum diajukan, dan belum selesai */}
             {sesiTarget && targetId && !sudahMengajukan && !sesiSudahSelesai(sesiTarget) ? (
               <FormIzin uid={user.uid} sessionId={targetId} onSelesai={() => {}} />
             ) : null}
@@ -65,11 +78,13 @@ export default function IzinPraktikanScreen() {
                   <Text style={[styles.status, styles[itemIzin.status]]}>{LABEL_STATUS_IZIN[itemIzin.status]}</Text>
                   <Text style={styles.reason} numberOfLines={3}>{itemIzin.alasan}</Text>
                   <HasilAnalisisIzin pengajuan={itemIzin} />
+                  {/* Tombol memicu analisis AI ulang apabila sebelumnya gagal atau tertunda */}
                   <AnalisisUlangIzin key={`${user.uid}:${itemIzin.id}`} uid={user.uid!} pengajuan={itemIzin} dariCache={izin.dariCache} />
                 </>
               ) : sesiSudahSelesai(item) ? (
                 <Text style={styles.selesai}>Sesi sudah selesai</Text>
               ) : (
+                /* Memilih sesi ini dengan menavigasi ulang ke /praktikan/izin?sesiId=... agar FormIzin terbuka */
                 <Link href={{ pathname: "/praktikan/izin", params: { sesiId: item.id ?? "" } }} asChild>
                   <TouchableOpacity style={styles.action}><Text style={styles.actionText}>Ajukan izin untuk sesi ini</Text></TouchableOpacity>
                 </Link>
@@ -78,6 +93,7 @@ export default function IzinPraktikanScreen() {
           );
         }}
         ListEmptyComponent={jadwal.error || izin.error ? (
+          /* Aksi memuat ulang jadwal & pengajuan izin bila terjadi galat */
           <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={() => { jadwal.cobaLagi(); izin.cobaLagi(); }}>
             <Text style={styles.actionText}>Coba lagi</Text>
           </TouchableOpacity>

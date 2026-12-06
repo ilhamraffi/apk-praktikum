@@ -1,3 +1,7 @@
+// src/components/asisten/KonfirmasiTutupSesi.tsx
+// Dialog modal konfirmasi sebelum asisten menutup sesi praktikum yang aktif
+// agar praktikan tidak lagi dapat mengirim presensi baru.
+// Dipanggil oleh PenutupanSesi.tsx dan meneruskan pilihan ke `onBatal` / `onKonfirmasi`.
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { warna } from "../../theme";
@@ -9,6 +13,7 @@ type KonfirmasiTutupSesiProps = {
   onKonfirmasi: () => void;
 };
 
+// Komponen dialog konfirmasi penutupan sesi praktikum.
 export function KonfirmasiTutupSesi({
   visible,
   namaPraktikum,
@@ -38,6 +43,7 @@ export function KonfirmasiTutupSesi({
               presensi setelah sesi ditutup.
             </Text>
             <View style={styles.actions}>
+              {/* Membatalkan penutupan dan membiarkan sesi tetap terbuka */}
               <Pressable
                 accessibilityRole="button"
                 onPress={onBatal}
@@ -49,6 +55,7 @@ export function KonfirmasiTutupSesi({
               >
                 <Text style={styles.cancelText}>Batal</Text>
               </Pressable>
+              {/* Mengonfirmasi penutupan sesi lewat callback onKonfirmasi di PenutupanSesi.tsx */}
               <Pressable
                 accessibilityRole="button"
                 onPress={onKonfirmasi}

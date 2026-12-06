@@ -1,5 +1,7 @@
 // src/hooks/useLabSesi.ts
-// Langganan real-time dokumen `labs/{labId}` untuk validasi radius presensi (SRS-10).
+// Peran: Hook real-time untuk memantau koordinat & radius satu dokumen laboratorium milik sesi aktif (SRS-10).
+// Alur: Dipakai layar presensi praktikan (`src/app/(praktikan)/sesi/[id].tsx`) dan detail sesi asisten;
+// membaca dokumen Firestore `labs/{labId}` agar validasi jarak/radius selalu mengikuti data lab terbaru.
 import { useCallback, useEffect, useState } from "react";
 import { doc, onSnapshot } from "@react-native-firebase/firestore";
 import { db } from "../lib/firebase";
@@ -46,6 +48,7 @@ export function langgananLabSesi(
   };
 
   try {
+    // Pasang listener real-time ke dokumen `labs/{id}` beserta metadata cache-nya
     const stop = onSnapshot(
       doc(db, "labs", id),
       { includeMetadataChanges: true },
@@ -69,12 +72,14 @@ export function langgananLabSesi(
   return berhenti;
 }
 
+/** Hook React untuk berlangganan dokumen `labs/{labId}` secara real-time beserta aksi `cobaLagi`. */
 export function useLabSesi(labId: string | undefined) {
   const [percobaan, setPercobaan] = useState(0);
   const idBersih = labIdValid(labId) ? labId.trim() : undefined;
   const key = JSON.stringify([idBersih ?? null, percobaan]);
   const [state, setState] = useState(() => ({ key, data: dataKosong(Boolean(idBersih)) }));
 
+  // Berlangganan ulang setiap kali `labId` atau percobaan reload berubah
   useEffect(
     () => langgananLabSesi(idBersih, (data) => {
       setState({ key, data });
@@ -83,6 +88,7 @@ export function useLabSesi(labId: string | undefined) {
   );
 
   const data = state.key === key ? state.data : dataKosong(Boolean(idBersih));
+  // Memicu pemuatan ulang listener dokumen laboratorium saat gagal
   const cobaLagi = useCallback(() => setPercobaan((nilai) => nilai + 1), []);
   return { ...data, cobaLagi };
 }

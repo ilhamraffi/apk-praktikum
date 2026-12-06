@@ -1,4 +1,9 @@
-// src/app/aslab/index.tsx
+/*
+ * Dashboard utama ruang Aslab (`/aslab`).
+ * Membaca data real-time dari Firestore (`labs`, `sessions`, `fines`, `users`) untuk menampilkan status
+ * keberlangsungan lab, sesi aktif, jumlah praktikan, dan ringkasan keuangan denda per filter hari/minggu/bulan.
+ * Menyediakan navigasi ke profil Aslab (`/aslab/profil`) dan pengelolaan laboratorium (`/aslab/lab`).
+ */
 // SRS-19: Dashboard keberlangsungan laboratorium & ringkasan keuangan denda Aslab
 // secara real-time dengan filter hari, minggu, dan bulan.
 import { router, type Href } from "expo-router";
@@ -33,6 +38,7 @@ const OPSI_WAKTU: { nilai: FilterWaktu; label: string; keterangan: string }[] = 
   { nilai: "bulan", label: "Bulan", keterangan: "30 hari terakhir" },
 ];
 
+// Mengonversi timestamp Firestore/Date/string/number menjadi milidetik epoch untuk filter periode.
 function ambilMillis(nilai: unknown): number {
   if (nilai == null) return 0;
   if (typeof nilai === "number" && Number.isFinite(nilai)) return nilai;
@@ -48,12 +54,14 @@ function ambilMillis(nilai: unknown): number {
   return 0;
 }
 
+// Memformat angka radius laboratorium ke string ringkas dalam satuan meter.
 function formatRadiusRingkas(nilai: number | null | undefined): string {
   if (nilai == null || !Number.isFinite(nilai)) return "-";
   const bulat = Math.round(nilai * 10) / 10;
   return `${Number.isInteger(bulat) ? String(bulat) : bulat.toFixed(1).replace(".", ",")} m`;
 }
 
+// Placeholder skeleton yang tampil saat listener Firestore awal belum selesai memuat data.
 function SkeletonDashboard() {
   return (
     <View style={styles.skeletonWrap} accessibilityLabel="Memuat dashboard laboratorium">
@@ -65,6 +73,7 @@ function SkeletonDashboard() {
   );
 }
 
+// Komponen layar dashboard real-time Aslab berisi status lab, ringkasan denda, dan riwayat kegiatan.
 export default function DashboardAslabScreen() {
   const insets = useSafeAreaInsets();
   const { user, role, loading: loadingAuth } = useAuth();
@@ -86,6 +95,7 @@ export default function DashboardAslabScreen() {
   const [kataKunci, setKataKunci] = useState("");
   const [labTerbukaId, setLabTerbukaId] = useState<string | null>(null);
 
+  // Berlangganan real-time (onSnapshot) ke koleksi Firestore labs, sessions, fines, dan users untuk akun ASLAB.
   useEffect(() => {
     if (role !== "ASLAB") return;
 
@@ -290,6 +300,7 @@ export default function DashboardAslabScreen() {
         ? `${namaLabAktif[0]} sedang menjalankan sesi praktikum.`
         : `${namaLabAktif.slice(0, 2).join(", ")}${namaLabAktif.length > 2 ? ` +${namaLabAktif.length - 2} lainnya` : ""} sedang aktif.`;
 
+  // Aksi tombol CTA pada kartu hero: saring lab aktif jika ada sesi dibuka, atau arahkan ke /aslab/lab.
   const aksiHero = () => {
     if (sesiAktif.length > 0) {
       setFilterLab("aktif");
@@ -331,6 +342,7 @@ export default function DashboardAslabScreen() {
                 </Text>
               </View>
 
+              {/* Tombol avatar profil: menavigasi ke layar profil Aslab (/aslab/profil) */}
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Buka profil Aslab"
@@ -368,6 +380,7 @@ export default function DashboardAslabScreen() {
                 ) : null}
               </View>
 
+              {/* Tombol tambah cepat (+): menavigasi ke halaman pengelolaan lab (/aslab/lab) */}
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Kelola atau tambah laboratorium"
@@ -730,6 +743,7 @@ export default function DashboardAslabScreen() {
                     </Text>
                   ) : null}
 
+                  {/* Tautan cepat dari kartu lab yang diperluas menuju pengaturan lab (/aslab/lab) */}
                   <TouchableOpacity
                     accessibilityRole="link"
                     activeOpacity={0.8}

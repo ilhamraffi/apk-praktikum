@@ -1,12 +1,14 @@
 // src/components/navigasi/IkonTab.tsx
-// Ikon navbar yang digambar dari View biasa (tanpa paket ikon, jadi tidak butuh build ulang).
-// Kanvas 24x24, gaya garis 2px.
+// Komponen penggambar ikon vektor sederhana untuk bilah tab menggunakan primitif View (kanvas 24x24, gaya garis 2px)
+// agar tidak memerlukan dependensi paket ikon tambahan maupun build ulang native.
+// Dipanggil oleh BilahTab.tsx untuk merender ikon setiap menu navigasi asisten dan praktikan.
 import { StyleSheet, View } from "react-native";
 
 export type NamaIkon = "beranda" | "kelas" | "izin" | "riwayat" | "denda" | "peta" | "profil";
 
 type IkonTabProps = { nama: NamaIkon; warna: string; ukuran?: number };
 
+// Merender bentuk ikon sesuai nama tab (`beranda`, `kelas`, `izin`, `riwayat`, `denda`, `peta`, `profil`) dengan skala proporsional.
 export function IkonTab({ nama, warna, ukuran = 24 }: IkonTabProps) {
   const garis = { borderColor: warna };
   const isi = { backgroundColor: warna };
@@ -17,6 +19,7 @@ export function IkonTab({ nama, warna, ukuran = 24 }: IkonTabProps) {
       importantForAccessibility="no-hide-descendants"
       style={[styles.kanvas, { transform: [{ scale: ukuran / 24 }] }]}
     >
+      {/* Pilih susunan bentuk View sesuai jenis ikon tab yang diminta */}
       {nama === "beranda" ? (
         <>
           <View style={[styles.atapKiri, isi]} />

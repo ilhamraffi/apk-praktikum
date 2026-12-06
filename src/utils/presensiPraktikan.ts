@@ -1,3 +1,8 @@
+// src/utils/presensiPraktikan.ts
+// Peran: Utilitas validasi catatan presensi, pemformatan waktu/jarak, dan mesin evaluasi kelayakan
+// presensi berbasis lokasi GPS + radius laboratorium (SRS-10 & SRS-15).
+// Alur terhubung: Dipakai oleh layar presensi praktikan (`src/app/praktikan/presensi/[sessionId].tsx`)
+// dan riwayat praktikan sebelum mengirim presensi ke endpoint `POST /api/presensi/catat`.
 // Utilitas fitur praktikan — milik Fauzan.
 import type { StatusLokasi } from "../hooks/useLokasiPerangkat";
 import type { CatatanPresensi, Koordinat, Lab, Sesi } from "../types";
@@ -7,6 +12,7 @@ export const CATATAN_PRESENSI_DEFAULT = "Hadir";
 export const BATAS_AKURASI_LOKASI_METER = 250;
 export const BATAS_TUNGGU_LOKASI_MS = 15_000;
 
+/** Memangkas dan memvalidasi panjang maksimal catatan presensi sebelum dikirim ke server. */
 export function validasiCatatanPresensi(nilai: string): string {
   const catatan = nilai.trim();
   if (catatan.length > BATAS_CATATAN_PRESENSI) {
@@ -21,6 +27,7 @@ export function siapkanCatatanPresensi(nilai: string): string {
   return catatan || CATATAN_PRESENSI_DEFAULT;
 }
 
+/** Memformat timestamp kehadiran dari Firestore/string ke format tampilan lokal WIB. */
 export function formatWaktuPresensiPraktikan(nilai: unknown): string {
   const kosong = "Waktu server belum tersedia";
   try {
@@ -47,6 +54,7 @@ export function formatWaktuPresensiPraktikan(nilai: unknown): string {
   }
 }
 
+/** Memformat jarak dalam meter/kilometer untuk tampilan UI agar konsisten dengan batas radius lab. */
 export function formatJarakMeter(
   jarakMeter: number | null | undefined,
   batasMaksimal?: number | null,
@@ -144,10 +152,12 @@ export interface HasilEvaluasiPresensiLokasi {
   aksiLokasi: AksiLokasiPresensi;
 }
 
+// Helper validasi angka berhingga berada dalam rentang [min, maks].
 function angkaDalamRentang(nilai: unknown, min: number, maks: number): nilai is number {
   return typeof nilai === "number" && Number.isFinite(nilai) && nilai >= min && nilai <= maks;
 }
 
+// Memastikan koordinat dan radius dokumen `labs/{labId}` berada dalam batas wajar (radius 1..250 m).
 function labValid(lab: Lab): boolean {
   return (
     angkaDalamRentang(lab.latitude, -90, 90) &&
@@ -156,7 +166,11 @@ function labValid(lab: Lab): boolean {
   );
 }
 
-/** Mengevaluasi seluruh kondisi SRS-10 & SRS-15 untuk layar presensi lokasi. */
+/**
+ * Mengevaluasi seluruh kondisi SRS-10 & SRS-15 untuk layar presensi lokasi (validitas sesi,
+ * status presensi eksisting, konfigurasi lab, izin/status/akurasi GPS, radius, hingga mode offline)
+ * guna menentukan status UI, tombol aksi lokasi, dan apakah tombol kirim presensi boleh aktif.
+ */
 export function evaluasiPresensiLokasi(
   input: EvaluasiPresensiLokasiInput,
 ): HasilEvaluasiPresensiLokasi {

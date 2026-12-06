@@ -1,7 +1,9 @@
 // src/theme.ts
-// Token warna bersama HadirLab. Palet inti: #FEFAF6 (latar), #EADBC8 (permukaan),
-// #DAC0A3 (aksen), #102C57 (biru tua). Warna lain diturunkan dari keempatnya
-// (campuran dengan latar) atau berupa warna status yang dibuat redup agar serasi.
+// Peran: Pusat token desain (palet warna dan radius sudut) bersama aplikasi HadirLab.
+// Alur terhubung: Diimpor oleh seluruh layar (`src/app/**`) dan komponen UI (`src/components/**`)
+// agar tampilan tetap konsisten tanpa menulis kode warna/radius mentah di tiap layar.
+// Palet inti: #FEFAF6 (latar), #EADBC8 (permukaan), #DAC0A3 (aksen), #102C57 (biru tua).
+// Warna lain diturunkan dari keempatnya atau berupa warna status yang dibuat redup agar serasi.
 // Jangan menulis kode warna langsung di layar; tambahkan token di sini.
 export const warna = {
   // --- palet inti ---
@@ -40,7 +42,7 @@ export const warna = {
   overlay: "rgba(16, 44, 87, 0.45)",
 } as const;
 
-/** Radius sudut bersama: kartu 24, tombol dan lencana berbentuk pil. */
+/** Radius sudut bersama: kartu 24, tombol dan lencana berbentuk pil. Dipakai di StyleSheet komponen/layar. */
 export const radius = {
   kecil: 14,
   kartu: 24,

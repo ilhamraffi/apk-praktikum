@@ -1,5 +1,9 @@
-// src/app/aslab/lab.tsx
-// Ruang Aslab: Kelola Laboratorium, Kelas, & Sesi praktikum dengan pencarian langsung.
+/*
+ * Layar pengelolaan Laboratorium, Kelas, dan Sesi di ruang Aslab (`/aslab/lab`, mendukung param `?tab=lab|kelas|sesi`).
+ * Membaca/menulis koleksi Firestore `labs` melalui `useDaftarLab`, `buatLab`, `perbaruiLab`, dan `hapusLab`,
+ * serta mendelegasikan tab Kelas ke `KelolaKelasAslab` dan tab Sesi ke `KelolaSesiAslab`.
+ * Pengguna non-ASLAB otomatis diarahkan kembali ke `/pilih-peran`.
+ */
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -52,17 +56,20 @@ const INFO_TAB: Record<
   },
 };
 
+// Memformat angka koordinat latitude/longitude menjadi 5 angka di belakang koma.
 function formatKoordinat(nilai: number | null | undefined): string {
   if (nilai == null || !Number.isFinite(nilai)) return "-";
   return nilai.toFixed(5);
 }
 
+// Memformat nilai radius presensi ke satuan meter untuk tampilan kartu lab.
 function formatRadius(nilai: number | null | undefined): string {
   if (nilai == null || !Number.isFinite(nilai)) return "-";
   const bulat = Math.round(nilai * 10) / 10;
   return `${Number.isInteger(bulat) ? String(bulat) : bulat.toFixed(1).replace(".", ",")} m`;
 }
 
+// Komponen utama tab Lab Aslab yang memuat pencarian global dan perpindahan segmen Lab, Kelas, serta Sesi.
 export default function LabAslabScreen() {
   const insets = useSafeAreaInsets();
   const { tab } = useLocalSearchParams<{ tab?: string | string[] }>();
@@ -94,6 +101,7 @@ export default function LabAslabScreen() {
   const [jumlahKelas, setJumlahKelas] = useState<RingkasanJumlah | null>(null);
   const [jumlahSesi, setJumlahSesi] = useState<RingkasanJumlah | null>(null);
 
+  // Berpindah antar segmen tab (lab/kelas/sesi) sekaligus mereset kata kunci pencarian.
   const ubahTab = (tabBaru: TabAslab) => {
     setPilihanTab({ untukParam: tabParam, tab: tabBaru });
     setCariState({ tab: tabBaru, teks: "" });
@@ -116,8 +124,10 @@ export default function LabAslabScreen() {
   }, [kueriBersih, lab]);
 
   if (loadingAuth) return null;
+  // Proteksi peran: arahkan kembali ke /pilih-peran jika pengguna bukan ASLAB.
   if (role !== "ASLAB") return <Redirect href="/pilih-peran" />;
 
+  // Menghapus dokumen laboratorium terpilih dari Firestore `labs` setelah dikonfirmasi pengguna.
   const konfirmasiHapus = async () => {
     if (!labDihapus?.id) return;
     setMemprosesHapus(true);
@@ -267,6 +277,7 @@ export default function LabAslabScreen() {
             ItemSeparatorComponent={() => <View style={styles.separator} />}
             ListHeaderComponent={
               <View style={styles.listHeader}>
+                {/* Membuka modal FormLab dalam mode tambah laboratorium baru */}
                 <TouchableOpacity
                   style={styles.primaryBtn}
                   onPress={() => {
@@ -344,6 +355,7 @@ export default function LabAslabScreen() {
             }
           />
 
+          {/* Modal form tambah/ubah laboratorium yang menyimpan ke Firestore via buatLab atau perbaruiLab */}
           {formTerbuka ? (
             <FormLab
               awal={editLab}
@@ -354,6 +366,7 @@ export default function LabAslabScreen() {
             />
           ) : null}
 
+          {/* Dialog konfirmasi sebelum memanggil konfirmasiHapus untuk menghapus lab secara permanen */}
           <KonfirmasiHapus
             visible={Boolean(labDihapus)}
             judul="Hapus laboratorium?"

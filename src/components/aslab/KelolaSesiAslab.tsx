@@ -1,5 +1,8 @@
 // src/components/aslab/KelolaSesiAslab.tsx
-// Panel manajemen Sesi praktikum (jumlah pertemuan, tanggal, jam, & lab) oleh Aslab.
+// Panel manajemen Sesi praktikum (tunggal maupun seri pertemuan berulang) oleh Aslab.
+// Dipasang pada layar manajemen Aslab (`app/aslab/kelola.tsx`), membaca/menulis
+// koleksi Firestore `sessions`, `classes`, dan `labs` melalui `hooks/useSesi.ts`,
+// `useKelas.ts`, dan `useLab.ts`, serta memakai modal `FormSesi` dan `KonfirmasiHapus`.
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +32,7 @@ interface GrupSesi {
   daftar: Sesi[];
 }
 
+// Mengelompokkan sesi yang memiliki seriId sama ke satu kartu grup dan mengurutkannya per pertemuanKe.
 function kelompokkanSesi(daftarSesi: Sesi[]): GrupSesi[] {
   const hasil: GrupSesi[] = [];
   const indeksSeri = new Map<string, number>();
@@ -73,6 +77,7 @@ type KelolaSesiAslabProps = {
   onJumlahBerubah?: (ringkasan: { tampil: number; total: number }) => void;
 };
 
+// Komponen daftar jadwal sesi Aslab dengan pencarian, grup seri yang dapat diperluas, dan CRUD sesi.
 export function KelolaSesiAslab({
   kataKunci = "",
   onResetCari,
@@ -121,19 +126,23 @@ export function KelolaSesiAslab({
     [daftarGrupTampil],
   );
 
+  // Melaporkan jumlah pertemuan tampil dan total sesi ke layar induk untuk indikator tab.
   useEffect(() => {
     onJumlahBerubah?.({ tampil: jumlahPertemuanTampil, total: sesi.length });
   }, [jumlahPertemuanTampil, sesi.length, onJumlahBerubah]);
 
+  // Membuka atau menutup daftar rincian pertemuan dalam satu seri sesi.
   const toggleSeriTerbuka = (key: string) => {
     setSeriTerbuka((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  // Mengambil label "Nama (Kode)" kelas dari peta kelas berdasarkan classId.
   const labelKelas = (classId: string) => {
     const k = mapKelas.get(classId);
     return k ? `${k.nama} (${k.kode})` : "Kelas praktikum";
   };
 
+  // Menghapus sesi satuan atau seluruh seri sesi dari Firestore (`sessions`) setelah konfirmasi.
   const konfirmasiHapusSesi = async () => {
     if (!hapusTargetSesi) return;
     setMemprosesHapus(true);
@@ -176,6 +185,7 @@ export function KelolaSesiAslab({
               Atur jadwal sesi, jam pelaksanaan, lab, dan jumlah pertemuan berulang untuk setiap kelas.
             </Text>
 
+            {/* Membuka modal FormSesi untuk membuat sesi baru (tunggal atau berulang) */}
             <TouchableOpacity
               disabled={kelas.length === 0}
               style={[styles.primaryBtn, kelas.length === 0 && styles.btnDisabled]}
@@ -226,6 +236,7 @@ export function KelolaSesiAslab({
               </View>
 
               <View style={styles.cardActions}>
+                {/* Membuka FormSesi untuk mengubah seluruh seri atau sesi tunggal */}
                 <TouchableOpacity
                   style={styles.editBtn}
                   onPress={() => {
@@ -237,6 +248,7 @@ export function KelolaSesiAslab({
                     {adalahSeri ? "Ubah semua" : "Ubah"}
                   </Text>
                 </TouchableOpacity>
+                {/* Membuka dialog KonfirmasiHapus untuk menghapus seri atau sesi tunggal */}
                 <TouchableOpacity
                   style={styles.deleteBtn}
                   onPress={() => setHapusTargetSesi({ mode: "seri", grup: item })}
@@ -249,6 +261,7 @@ export function KelolaSesiAslab({
 
               {adalahSeri ? (
                 <>
+                  {/* Expand/collapse daftar pertemuan individual di dalam seri ini */}
                   <TouchableOpacity
                     accessibilityRole="button"
                     onPress={() => toggleSeriTerbuka(item.key)}
@@ -281,6 +294,7 @@ export function KelolaSesiAslab({
                             {teksWaktuSesi(s)} · {s.ruangan?.trim() || "Lab belum diatur"}
                           </Text>
                           <View style={styles.subSessionActions}>
+                            {/* Membuka FormSesi khusus untuk mengubah satu pertemuan ini saja */}
                             <TouchableOpacity
                               style={styles.subEditBtn}
                               onPress={() => {
@@ -290,6 +304,7 @@ export function KelolaSesiAslab({
                             >
                               <Text style={styles.subEditText}>Ubah ini</Text>
                             </TouchableOpacity>
+                            {/* Membuka dialog KonfirmasiHapus khusus untuk satu pertemuan ini */}
                             <TouchableOpacity
                               style={styles.subDeleteBtn}
                               onPress={() =>
@@ -336,6 +351,7 @@ export function KelolaSesiAslab({
         }
       />
 
+      {/* Modal FormSesi untuk buat sesi baru, ubah sesi satuan, atau ubah satu seri sekaligus */}
       {formSesiTerbuka ? (
         <FormSesi
           key={
@@ -376,6 +392,7 @@ export function KelolaSesiAslab({
         />
       ) : null}
 
+      {/* Dialog konfirmasi hapus sesi satuan maupun seri sesi sekaligus */}
       <KonfirmasiHapus
         visible={Boolean(hapusTargetSesi)}
         judul={

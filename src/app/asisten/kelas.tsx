@@ -1,5 +1,9 @@
-// src/app/asisten/kelas.tsx
-// Ruang Asprak: mengelola sesi praktikum pada kelas tanggung jawabnya (kelas dibuat oleh Aslab).
+/**
+ * Layar tab Sesi Asisten (`/asisten/kelas`): mengelola seluruh sesi praktikum satuan maupun
+ * seri pertemuan berulang pada kelas yang ditugaskan kepada asisten (kelas dibuat oleh Aslab).
+ * Membaca/menulis koleksi Firestore `classes`, `sessions`, `labs` melalui hook `useKelas`,
+ * `useSesi`, `useLab`, serta menavigasi ke detail sesi (`/asisten/[sesiId]`) atau ke `/` jika ditolak.
+ */
 import { Link, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -41,6 +45,7 @@ interface GrupSesi {
   daftar: Sesi[];
 }
 
+// Mengelompokkan daftar sesi berdasarkan seriId agar sesi berulang tampil sebagai satu kartu grup
 function kelompokkanSesi(daftarSesi: Sesi[]): GrupSesi[] {
   const hasil: GrupSesi[] = [];
   const indeksSeri = new Map<string, number>();
@@ -79,8 +84,10 @@ function kelompokkanSesi(daftarSesi: Sesi[]): GrupSesi[] {
   return hasil;
 }
 
+// Komponen utama layar pengelolaan daftar sesi praktikum asisten
 export default function KelolaKelasScreen() {
   const router = useRouter();
+  // Guard akses khusus peran asisten
   const { loading: loadingAuth, boleh } = useWajibAsisten();
   const { kelas, mapKelas, loading: loadingKelas, error: errorKelas } = useDaftarKelas();
   const { sesi, loading: loadingSesi, error: errorSesi } = useDaftarSesi();
@@ -101,8 +108,10 @@ export default function KelolaKelasScreen() {
   const [memprosesHapusSesi, setMemprosesHapusSesi] = useState(false);
   const [errorHapusSesi, setErrorHapusSesi] = useState<string | null>(null);
 
+  // Daftar sesi yang sudah dikelompokkan per seri atau satuan
   const daftarGrupSesi = useMemo(() => kelompokkanSesi(sesi), [sesi]);
 
+  // Membuka atau menutup rincian pertemuan di dalam kartu seri sesi
   const toggleSeriTerbuka = (key: string) => {
     setSeriTerbuka((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -122,6 +131,7 @@ export default function KelolaKelasScreen() {
           <Text style={styles.deniedText}>
             Halaman ini hanya untuk asisten.
           </Text>
+          {/* Kembali ke layar login (/) jika pengguna bukan asisten */}
           <Link href="/" asChild>
             <TouchableOpacity style={styles.deniedBtn}>
               <Text style={styles.deniedBtnText}>Ke halaman masuk</Text>
@@ -132,6 +142,7 @@ export default function KelolaKelasScreen() {
     );
   }
 
+  // Menghapus sesi satuan atau seluruh seri sesi dari Firestore sesuai target konfirmasi
   const konfirmasiHapusSesi = async () => {
     if (!hapusTargetSesi) return;
     setMemprosesHapusSesi(true);
@@ -157,6 +168,7 @@ export default function KelolaKelasScreen() {
     }
   };
 
+  // Memformat label kelas (nama & kode) berdasarkan classId
   const labelKelas = (classId: string) => {
     const k = mapKelas.get(classId);
     return k ? `${k.nama} (${k.kode})` : "Kelas praktikum";
@@ -179,6 +191,7 @@ export default function KelolaKelasScreen() {
                 <Text style={styles.countText}>{sesi.length} pertemuan</Text>
               </View>
             </View>
+            {/* Membuka modal FormSesi mode tambah baru (nonaktif bila belum ada kelas yang ditugaskan) */}
             <TouchableOpacity
               disabled={kelas.length === 0}
               style={[styles.primaryBtn, kelas.length === 0 && styles.btnDisabled]}
@@ -224,6 +237,7 @@ export default function KelolaKelasScreen() {
                     Lab: {sesiUtama.ruangan?.trim() || "Belum diatur"}
                   </Text>
                 </View>
+                {/* Menavigasi ke layar detail & kontrol presensi sesi (/asisten/[sesiId]) */}
                 {sesiUtama.id ? (
                   <TouchableOpacity
                     style={styles.manageBtn}
@@ -239,6 +253,7 @@ export default function KelolaKelasScreen() {
                 ) : null}
               </View>
 
+              {/* Tombol ubah dan hapus untuk keseluruhan seri atau sesi tunggal */}
               <View style={styles.cardActions}>
                 <TouchableOpacity
                   style={styles.editBtn}
@@ -261,6 +276,7 @@ export default function KelolaKelasScreen() {
                 </TouchableOpacity>
               </View>
 
+              {/* Accordion daftar pertemuan individual jika kartu merupakan seri berulang */}
               {adalahSeri ? (
                 <>
                   <TouchableOpacity
@@ -334,6 +350,7 @@ export default function KelolaKelasScreen() {
         }
       />
 
+      {/* Modal tambah/ubah sesi yang meneruskan penyimpanan ke buatSesi, perbaruiSesi, atau perbaruiSeriSesi */}
       {formSesiTerbuka ? (
         <FormSesi
           key={
@@ -374,6 +391,7 @@ export default function KelolaKelasScreen() {
         />
       ) : null}
 
+      {/* Dialog konfirmasi sebelum menghapus sesi satuan atau seri sesi */}
       <KonfirmasiHapus
         visible={Boolean(hapusTargetSesi)}
         judul={

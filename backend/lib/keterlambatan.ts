@@ -1,6 +1,8 @@
 // backend/lib/keterlambatan.ts
-// Utilitas murni backend: hitung jarak Haversine, keterlambatan grace period,
-// ID tagihan deterministik, dan format rupiah.
+// Peran: Utilitas murni sisi server untuk perhitungan jarak Haversine GPS, evaluasi keterlambatan grace period,
+// pembentukan ID tagihan denda deterministik, dan pemformatan nominal Rupiah.
+// Alur terhubung: Dipakai oleh `backend/api/presensi/catat.ts`, `backend/api/pembayaran/buat.ts`,
+// dan `backend/api/midtrans/webhook.ts`.
 
 export const BATAS_AKURASI_METER = 250;
 export const RADIUS_BUMI_METER = 6_371_000;
@@ -9,10 +11,12 @@ export const GRACE_PERIOD_MAKS_MENIT = 180;
 export const NOMINAL_DENDA_DEFAULT = 5_000;
 export const NOMINAL_DENDA_MAKS = 1_000_000;
 
+/** Type guard untuk memastikan nilai berupa angka bertipe `number` dan berhingga (`Number.isFinite`). */
 export function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+/** Menghitung jarak permukaan bumi (meter) antara dua koordinat GPS menggunakan rumus Haversine. */
 export function hitungJarakMeter(
   latA: number,
   lngA: number,
@@ -28,10 +32,12 @@ export function hitungJarakMeter(
   return RADIUS_BUMI_METER * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+/** Membentuk ID dokumen `fines/{fineId}` deterministik (`${sessionId}_${uid}`) agar 1 praktikan maksimal punya 1 denda per sesi. */
 export function buatFineId(sessionId: string, uid: string): string {
   return `${sessionId}_${uid}`;
 }
 
+/** Mengevaluasi ketepatan waktu presensi server terhadap waktu mulai/dibuka + `gracePeriodMenit` (dibulatkan ke atas per menit). */
 export function hitungKeterlambatanServer(
   msPresensi: number,
   msMulaiSesi: number | null,
@@ -58,6 +64,7 @@ export function hitungKeterlambatanServer(
   };
 }
 
+/** Memformat angka nominal menjadi teks Rupiah bertitik pemisah ribuan (contoh: `Rp5.000`). */
 export function formatRupiah(nominal: number): string {
   const bulat = Math.max(0, Math.round(nominal));
   return `Rp${bulat.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;

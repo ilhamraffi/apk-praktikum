@@ -1,4 +1,7 @@
-// SRS-03 — presensi Hadir. Izin melalui alur pengajuan milik Rajib.
+// src/components/praktikan/FormPresensi.tsx
+// Modal bottom-sheet konfirmasi kehadiran (presensi Hadir) praktikan dengan validasi kode ruangan dan catatan opsional.
+// Dipanggil dari layar presensi praktikan; menyerahkan hasil input ke callback `onSubmit` untuk pencatatan ke Firestore,
+// dan memanggil `onClose` untuk menutup modal setelah berhasil atau dibatalkan (SRS-03; alur izin terpisah).
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,15 +18,18 @@ type Props = {
   pesanNonaktif?: string;
 };
 
+// Pembungkus modal presensi yang me-remount isi form setiap kali `visible` bernilai true agar state selalu bersih.
 export function FormPresensi(props: Props) {
   // Form baru setiap dibuka, sehingga catatan akun/sesi sebelumnya tidak tersisa.
   return props.visible ? <IsiFormPresensi {...props} /> : null;
 }
 
+// Helper sanitasi kode presensi: hanya mempertahankan maksimal 6 karakter alfanumerik huruf kapital.
 function bersihkanKodePresensi(teks: string): string {
   return teks.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6);
 }
 
+// Komponen isi modal bottom-sheet untuk input kode presensi, catatan, validasi, dan tombol konfirmasi.
 function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
   const [kodeInput, setKodeInput] = useState("");
   const [catatan, setCatatan] = useState("");
@@ -34,12 +40,15 @@ function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
   const insets = useSafeAreaInsets();
   const kodeWajib = typeof sesi.kodePresensi === "string" ? bersihkanKodePresensi(sesi.kodePresensi) : "";
 
+  // Menandai status mount komponen agar pembaruan state/onClose aman saat request selesai.
   useEffect(() => {
     aktif.current = true;
     return () => { aktif.current = false; };
   }, []);
 
+  // Handler tutup modal; dicegah saat proses penyimpanan presensi masih berjalan.
   const tutup = () => { if (!terkunci.current) onClose(); };
+  // Handler kirim presensi: memvalidasi kode ruangan & catatan, memanggil `onSubmit`, lalu menutup modal bila sukses.
   const submit = async () => {
     // Ref menolak ketukan kedua bahkan sebelum React selesai merender tombol.
     if (terkunci.current || pesanNonaktif) return;
@@ -116,6 +125,7 @@ function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
             <Text style={styles.counter}>{catatan.length}/{BATAS_CATATAN_PRESENSI}</Text>
             {pesanNonaktif ? <Text accessibilityRole="alert" style={styles.error}>{pesanNonaktif}</Text> : null}
             {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+            {/* Tombol konfirmasi hadir yang memicu validasi dan pengiriman presensi melalui `submit` */}
             <TouchableOpacity
               onPress={submit} disabled={memproses || Boolean(pesanNonaktif)}
               accessibilityRole="button" accessibilityState={{ disabled: memproses || Boolean(pesanNonaktif), busy: memproses }}
@@ -124,6 +134,7 @@ function IsiFormPresensi({ sesi, onClose, onSubmit, pesanNonaktif }: Props) {
               {memproses ? <ActivityIndicator color={warna.utamaTeks} /> : null}
               <Text style={styles.submitText}>{memproses ? "Menyimpan presensi..." : "Konfirmasi hadir"}</Text>
             </TouchableOpacity>
+            {/* Tombol batal untuk menutup modal tanpa menyimpan presensi */}
             <TouchableOpacity onPress={tutup} disabled={memproses} style={styles.cancelButton} accessibilityRole="button">
               <Text style={styles.cancelText}>Batal</Text>
             </TouchableOpacity>

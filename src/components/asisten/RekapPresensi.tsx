@@ -1,10 +1,15 @@
 // src/components/asisten/RekapPresensi.tsx
+// Kartu rekap kehadiran sesi: menampilkan rasio, progress bar persentase,
+// ringkasan jumlah Hadir/Izin/Belum hadir, dan daftar detail setiap praktikan.
+// Dipakai pada layar detail sesi asisten (app/asisten/[sesiId].tsx) dengan
+// agregasi dan formatter dari `dataRekapPresensi.ts`.
 import { StyleSheet, Text, View } from "react-native";
 import type { CatatanPresensi, SessionStatus } from "../../types";
 import { ErrorBanner, Loading } from "../shared/StatusLayar";
 import { formatJarakPresensi, formatWaktuPresensi, hitungRekapPresensi } from "./dataRekapPresensi";
 import { radius, warna } from "../../theme";
 
+// Pesan kosong kontekstual mengikuti status sesi saat belum ada catatan presensi.
 const pesanKosong: Record<SessionStatus, string> = {
   BELUM_DIBUKA:
     "Sesi belum dibuka. Rekap kehadiran akan tersedia setelah praktikan mulai melakukan presensi.",
@@ -20,6 +25,7 @@ type RekapPresensiProps = {
   error?: string | null;
 };
 
+// Komponen kartu rekap kehadiran yang merender kondisi loading, error, atau daftar presensi.
 export function RekapPresensi({
   catatan,
   totalPraktikan,

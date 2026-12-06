@@ -1,7 +1,9 @@
 // backend/api/presensi/catat.ts
-// POST /api/presensi/catat
-// Validasi lokasi/radius presensi (SRS-10), hitung keterlambatan grace period,
-// buat tepat 1 tagihan denda bila terlambat (SRS-21), dan kirim FCM tagihan baru (SRS-23).
+// Peran: Endpoint serverless Vercel `POST /api/presensi/catat` untuk mencatat kehadiran praktikan secara terverifikasi di server.
+// Alur terhubung: Dipanggil oleh layar presensi praktikan (`src/app/praktikan/presensi/[sessionId].tsx` via service backend);
+// memverifikasi Firebase ID Token, izin disetujui (`permissions`), keanggotaan kelas (`classes`), jarak Haversine terhadap `labs/{labId}`
+// & kode presensi sesi (`sessions`), menghitung keterlambatan lewat `backend/lib/keterlambatan.ts`, menulis `sessions/{sessionId}/attendance/{uid}`
+// serta (jika terlambat) 1 tagihan `fines/{sessionId}_{uid}`, lalu mengirim FCM tagihan baru dengan route `/praktikan/denda` (SRS-10, SRS-21, SRS-23).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import {
@@ -31,6 +33,7 @@ interface RequestBody {
   };
 }
 
+// Kelas error HTTP terstruktur untuk memetakan kegagalan validasi ke status HTTP & kode error standar klien.
 class ApiError extends Error {
   status: number;
   code: string;
@@ -41,6 +44,7 @@ class ApiError extends Error {
   }
 }
 
+// Handler utama `POST /api/presensi/catat`: verifikasi token -> validasi GPS -> cek izin -> transaksi presensi & denda -> kirim FCM.
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") {
@@ -48,6 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
+    // 1. Verifikasi Firebase ID Token praktikan dan validasi kelengkapan serta batas wajar koordinat & akurasi GPS.
     const decoded = await verifikasiBearerToken(req);
     const uid = decoded.uid;
     const body = (req.body ?? {}) as RequestBody;
@@ -118,6 +123,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       );
     }
 
+    // 2. Jalankan transaksi Firestore atomik: validasi sesi/peran/kode/kelas/radius lab, hitung keterlambatan, lalu simpan kehadiran & denda.
     const sekarangMs = Date.now();
     const hasil = await db.runTransaction(async (tx) => {
       const [sessionSnap, userSnap, attendanceSnap, fineSnap] = await Promise.all([
@@ -183,6 +189,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         throw new ApiError(400, "failed-precondition", "Data laboratorium tidak valid.");
       }
 
+      // Validasi jarak Haversine antara posisi GPS praktikan dan titik koordinat laboratorium.
       const jarakMeter =
         Math.round(
           hitungJarakMeter(
@@ -225,6 +232,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const perluBuatTagihan = ketepatan.terlambat && nominalDenda > 0;
       const idTagihan = perluBuatTagihan ? fineId : null;
 
+      // Tulis dokumen kehadiran `sessions/{sessionId}/attendance/{uid}` dan (bila terlambat) 1 dokumen `fines/{fineId}`.
       tx.set(attendanceRef, {
         uid,
         nama: typeof user.nama === "string" ? user.nama : "",
@@ -281,6 +289,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       };
     });
 
+    // 3. Jika tagihan denda baru dibuat, kirim push notification FCM ke praktikan mengarah ke `/praktikan/denda`.
     if (hasil.tagihanBaruDibuat && hasil.fineId) {
       await kirimNotifikasiKeUids([uid], {
         title: "Tagihan denda keterlambatan",

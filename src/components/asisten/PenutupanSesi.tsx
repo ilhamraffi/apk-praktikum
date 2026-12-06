@@ -1,4 +1,8 @@
 // src/components/asisten/PenutupanSesi.tsx
+// Kartu kontrol penutupan sesi praktikum aktif dan informasi status saat sesi
+// telah ditutup. Dipasang pada layar detail sesi asisten (app/asisten/[sesiId].tsx),
+// memperbarui status pada koleksi Firestore `sessions` via `tutupSesi`, serta
+// mengarahkan ke halaman masuk `/` bila pengguna belum login.
 import { useState } from "react";
 import { Link } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,6 +13,7 @@ import type { Sesi } from "../../types";
 import { KonfirmasiTutupSesi } from "./KonfirmasiTutupSesi";
 import { warna } from "../../theme";
 
+// Komponen kartu penutupan sesi (tidak dirender bila sesi masih BELUM_DIBUKA).
 export function PenutupanSesi({ sesi }: { sesi: Sesi }) {
   const { user, role } = useAuth();
   const [konfirmasiTerbuka, setKonfirmasiTerbuka] = useState(false);
@@ -18,6 +23,7 @@ export function PenutupanSesi({ sesi }: { sesi: Sesi }) {
   const asisten = role === "ASISTEN";
   const bolehMenutup = asisten && sesi.status === "DIBUKA";
 
+  // Menutup sesi di Firestore (`sessions`) setelah asisten menyetujui dialog konfirmasi.
   const konfirmasiPenutupan = async () => {
     if (!sesi.id || sesi.status !== "DIBUKA") {
       setKonfirmasiTerbuka(false);
@@ -48,6 +54,7 @@ export function PenutupanSesi({ sesi }: { sesi: Sesi }) {
             Tutup sesi setelah praktikum selesai. Presensi baru tidak dapat
             dikirim setelah sesi ditutup, dan rekap yang sudah tercatat tetap tersedia.
           </Text>
+          {/* Membuka dialog KonfirmasiTutupSesi sebelum menutup sesi */}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: !asisten || memproses }}
@@ -69,6 +76,7 @@ export function PenutupanSesi({ sesi }: { sesi: Sesi }) {
             </Text>
           ) : null}
           {!user ? (
+            /* Mengarahkan pengguna yang belum login ke halaman masuk (`/`) */
             <Link href="/" push asChild>
               <Pressable accessibilityRole="link" style={styles.loginLink}>
                 <Text style={styles.linkText}>Ke halaman masuk</Text>
@@ -93,6 +101,7 @@ export function PenutupanSesi({ sesi }: { sesi: Sesi }) {
         </Text>
       ) : null}
 
+      {/* Dialog konfirmasi penutupan sesi sebelum memanggil tutupSesi */}
       <KonfirmasiTutupSesi
         visible={konfirmasiTerbuka && bolehMenutup && !memproses}
         namaPraktikum={sesi.namaPraktikum?.trim() || "Praktikum"}

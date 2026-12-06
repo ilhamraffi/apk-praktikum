@@ -1,7 +1,7 @@
 // src/lib/presensi.ts
-// Satu-satunya jalur Sprint 3 & 4 untuk menulis attendance.
-// Jika EXPO_PUBLIC_BACKEND_URL diatur (Vercel), pemanggilan melewati endpoint HTTPS
-// backend; jika kosong, tetap fallback ke Firebase Functions callable.
+// Peran: Satu-satunya jalur client untuk mencatat presensi praktikan beserta validasi geofencing, kode sesi, dan keterlambatan/denda.
+// Alur: Dipanggil oleh `catatPresensiPraktikan` (`src/hooks/usePresensiPraktikan.ts`); mengirim payload ke endpoint backend Vercel
+// `POST /api/presensi/catat` (via `src/lib/backend.ts`), atau fallback ke Firebase Cloud Function callable `catatPresensi`.
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import type { Koordinat, StatusKetepatan } from "../types";
 import { ambilUrlBackend, panggilBackend } from "./backend";
@@ -40,12 +40,14 @@ export async function catatPresensi(
     throw new Error("Lokasi perangkat belum tersedia.");
   }
 
+  // Jalur utama: kirim ke backend HTTPS Vercel `/api/presensi/catat` bila EXPO_PUBLIC_BACKEND_URL tersedia
   if (ambilUrlBackend()) {
     return panggilBackend<CatatPresensiResponse>("/api/presensi/catat", {
       ...input,
     });
   }
 
+  // Jalur fallback: panggil Firebase Cloud Function callable `catatPresensi`
   const functions = getFunctions();
   const panggil = httpsCallable<
     CatatPresensiRequest,

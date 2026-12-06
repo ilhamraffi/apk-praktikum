@@ -1,10 +1,16 @@
 // src/components/asisten/dataRekapPresensi.ts
+// Utilitas murni untuk menghitung rekap presensi sesi (deduplikasi catatan
+// berdasarkan uid/NIM, jumlah hadir/izin, dan persentase) serta memformat
+// jarak dan waktu presensi. Dipakai oleh komponen RekapPresensi.tsx pada layar
+// detail sesi asisten (app/asisten/[sesiId].tsx).
 import type { CatatanPresensi } from "../../types";
 
+// Menormalkan nilai tak bertipe menjadi string bersih tanpa spasi tepi.
 function teks(nilai: unknown): string {
   return typeof nilai === "string" ? nilai.trim() : "";
 }
 
+// Struktur hasil agregasi presensi yang siap ditampilkan oleh RekapPresensi.
 export interface RekapPresensi {
   catatan: { key: string; presensi: CatatanPresensi }[];
   jumlahHadir: number;
@@ -14,6 +20,8 @@ export interface RekapPresensi {
   jumlahDiabaikan: number;
 }
 
+// Memfilter catatan presensi valid (Hadir/Izin), menghilangkan duplikat per uid/NIM,
+// lalu menghitung total hadir, izin, dan persentase terhadap totalPraktikan.
 export function hitungRekapPresensi(
   presensi: readonly CatatanPresensi[],
   totalPraktikan: number,

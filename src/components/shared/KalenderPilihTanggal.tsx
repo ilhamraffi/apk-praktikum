@@ -1,6 +1,6 @@
 // src/components/shared/KalenderPilihTanggal.tsx
-// Kolom pilihan tanggal berbentuk kalender (dropdown inline). Ketukan pada
-// kolom menampilkan kalender bulan berjalan; pilih hari untuk mengisi nilai.
+// Komponen pemilih tanggal berbentuk kalender dropdown inline dengan keluaran format "DD-MM-YYYY".
+// Dipakai pada formulir pembuatan/edit sesi praktikum dan meneruskan tanggal terpilih ke komponen induk melalui callback `onChange`.
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { radius, warna } from "../../theme";
@@ -18,6 +18,7 @@ type Props = {
   placeholder?: string;
 };
 
+// Merender kolom pemicu tanggal dan panel kalender bulanan untuk memilih hari.
 export function KalenderPilihTanggal({ value, onChange, placeholder = "Pilih tanggal" }: Props) {
   const [terbuka, setTerbuka] = useState(false);
 
@@ -38,10 +39,12 @@ export function KalenderPilihTanggal({ value, onChange, placeholder = "Pilih tan
   const hariPertama = new Date(tahun, bulan, 1).getDay();
   const jumlahHari = new Date(tahun, bulan + 1, 0).getDate();
 
+  // Menggeser bulan yang ditampilkan pada kalender mundur (-1) atau maju (+1).
   const geserBulan = (delta: number) => {
     setAcuanBulan((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
   };
 
+  // Handler saat hari dipilih: memformat tanggal ke "DD-MM-YYYY", mengirim lewat `onChange`, lalu menutup kalender.
   const pilihHari = (hari: number) => {
     const d = new Date(tahun, bulan, hari);
     const dd = String(d.getDate()).padStart(2, "0");
@@ -60,6 +63,7 @@ export function KalenderPilihTanggal({ value, onChange, placeholder = "Pilih tan
 
   return (
     <View style={styles.wrap}>
+      {/* Kolom pemicu untuk membuka atau menutup kalender dropdown inline */}
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={tampilan ?? placeholder}
@@ -73,6 +77,7 @@ export function KalenderPilihTanggal({ value, onChange, placeholder = "Pilih tan
         <Text accessible={false} style={styles.ikon}>{terbuka ? "▴" : "▾"}</Text>
       </TouchableOpacity>
 
+      {/* Panel kalender bulanan berisi navigasi bulan dan grid pemilihan tanggal */}
       {terbuka ? (
         <View style={styles.kalender}>
           <View style={styles.kepala}>

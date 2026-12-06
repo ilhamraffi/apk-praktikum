@@ -1,5 +1,7 @@
 // src/hooks/usePresensi.ts
-// Presensi sesi (real-time) — dipakai Ilham untuk rekap kehadiran.
+// Peran: Hook real-time untuk membaca seluruh catatan kehadiran praktikan pada satu sesi praktikum.
+// Alur: Dipakai layar detail sesi & rekap kehadiran asisten (`src/app/(asisten)/sesi/[id].tsx`, rekap);
+// mendengarkan subkoleksi Firestore `sessions/{sesiId}/attendance` via `onSnapshot`.
 import { useEffect, useState } from "react";
 import { collection, onSnapshot } from "@react-native-firebase/firestore";
 import { db } from "../lib/firebase";
@@ -27,6 +29,7 @@ export function usePresensiSesi(sesiId?: string) {
     setState({ id: sesiId, catatan: [], loaded: false, error: null });
   }
 
+  // Pasang listener real-time pada subkoleksi Firestore `sessions/{sesiId}/attendance`
   useEffect(() => {
     if (!sesiId) return;
     return onSnapshot(

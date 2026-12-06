@@ -1,3 +1,9 @@
+/*
+ * Layout root Expo Router (src/app/_layout.tsx) yang membungkus seluruh aplikasi dengan AuthProvider.
+ * Menjalankan RouteGuard untuk mengarahkan pengguna berdasarkan status login dan peran aktif
+ * (`/login`, `/pilih-peran`, `/aslab`, `/asisten`, `/praktikan`, `/peta`), serta mendengarkan
+ * notifikasi push FCM (`src/lib/notifikasi.ts`) untuk menampilkan banner dan deep-link ke rute tujuan.
+ */
 import { Stack, usePathname, useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -13,6 +19,7 @@ interface BannerNotifikasi {
   rute: string | null;
 }
 
+// Penjaga rute global yang sinkron dengan status autentikasi, peran aktif, dan notifikasi masuk.
 function RouteGuard() {
   const { user, role, loading, pilihPeran } = useAuth();
   const pathname = usePathname();
@@ -26,6 +33,7 @@ function RouteGuard() {
   const isRoleRoute = pathname === "/pilih-peran";
   const isSharedRoute = pathname.startsWith("/peta");
 
+  // Menyesuaikan peran aktif bila diperlukan lalu menavigasi ke rute target notifikasi via router.push.
   const bukaRuteNotifikasi = useCallback(
     (target: string) => {
       if (target.startsWith("/aslab")) {
@@ -43,6 +51,7 @@ function RouteGuard() {
     [pilihPeran, role, router, user?.role],
   );
 
+  // Mengamankan rute: paksa ke /login jika belum masuk, ke /pilih-peran pasca-login, atau ke beranda peran yang sesuai.
   useEffect(() => {
     if (loading) return;
     if (!user && !isAuthRoute) {
@@ -137,6 +146,7 @@ function RouteGuard() {
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: warna.latar } }}
       />
+      {/* Banner notifikasi foreground: mengetuk kartu akan membuka rute target via bukaRuteNotifikasi */}
       {banner ? (
         <View
           accessibilityRole="alert"
@@ -174,6 +184,7 @@ function RouteGuard() {
   );
 }
 
+// Komponen root yang menyediakan AuthContext untuk seluruh layar di bawah RouteGuard.
 export default function RootLayout() {
   return (
     <AuthProvider>

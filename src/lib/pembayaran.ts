@@ -1,6 +1,7 @@
 // src/lib/pembayaran.ts
-// Kontrak PM Sprint 4 (SRS-22 & SRS-23): satu-satunya pintu client untuk membuat
-// transaksi pembayaran Midtrans Sandbox melalui backend Vercel.
+// Peran: Klien endpoint backend Vercel untuk membuat transaksi Midtrans Snap Sandbox dan memicu notifikasi kegiatan (SRS-22 & SRS-23).
+// Alur: Dipanggil layar denda/pembayaran praktikan (`src/app/(praktikan)/denda/*`) melalui `panggilBackend` (`src/lib/backend.ts`)
+// ke endpoint `/api/pembayaran/buat` dan `/api/notifikasi/kirim`; hasilnya dipakai membuka Snap WebView/URL pembayaran.
 import type { StatusPembayaran } from "../types";
 import { panggilBackend } from "./backend";
 
@@ -30,6 +31,7 @@ export async function buatTransaksiDenda(
   if (!id || id.includes("/")) {
     throw new Error("Identitas tagihan tidak valid.");
   }
+  // Kirim `fineId` ke backend POST `/api/pembayaran/buat` untuk membuat order Midtrans & menulis transaksi awal ke Firestore `payments`
   const hasil = await panggilBackend<HasilTransaksiDenda>(
     "/api/pembayaran/buat",
     { fineId: id },

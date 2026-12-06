@@ -1,3 +1,7 @@
+// src/components/praktikan/AnalisisUlangIzin.tsx
+// Komponen tombol untuk memicu analisis ulang kategori alasan pada pengajuan izin praktikan yang masih berstatus pending.
+// Dipanggil pada layar detail izin praktikan dan terhubung ke `analisisUlangIzinPraktikan` (useIzinPraktikan)
+// untuk memperbarui hasil klasifikasi alasan pada dokumen pengajuan izin di Firestore.
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { analisisUlangIzinPraktikan } from "../../hooks/useIzinPraktikan";
@@ -5,17 +9,20 @@ import { pesanError } from "../../lib/errors";
 import type { PengajuanIzin } from "../../types";
 import { warna } from "../../theme";
 
+// Menampilkan tombol analisis ulang hanya bagi pemilik pengajuan berstatus pending beserta umpan balik status/error.
 export function AnalisisUlangIzin({ uid, pengajuan, dariCache }: { uid: string; pengajuan: PengajuanIzin; dariCache: boolean }) {
   const [memproses, setMemproses] = useState(false);
   const [pesan, setPesan] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const kunci = useRef(false);
   const aktif = useRef(true);
+  // Menjaga agar pembaruan state tidak dijalankan setelah komponen di-unmount.
   useEffect(() => {
     aktif.current = true;
     return () => { aktif.current = false; };
   }, []);
   const boleh = pengajuan.status === "pending" && pengajuan.uid === uid && Boolean(pengajuan.id) && !dariCache;
+  // Handler aksi analisis ulang: memanggil `analisisUlangIzinPraktikan` untuk memproses dan menyimpan ulang hasil klasifikasi ke Firestore.
   const analisis = async () => {
     if (!boleh || kunci.current) return;
     kunci.current = true;
@@ -34,6 +41,7 @@ export function AnalisisUlangIzin({ uid, pengajuan, dariCache }: { uid: string; 
   if (pengajuan.status !== "pending" || pengajuan.uid !== uid) return null;
   return (
     <View style={styles.section}>
+      {/* Tombol pemicu analisis ulang alasan izin ke backend/Firestore */}
       <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: !boleh || memproses, busy: memproses }} disabled={!boleh || memproses} onPress={analisis} style={[styles.button, (!boleh || memproses) && styles.disabled]}>
         {memproses ? <ActivityIndicator color={warna.utama} /> : null}
         <Text style={styles.buttonText}>{memproses ? "Menganalisis..." : "Analisis ulang alasan"}</Text>

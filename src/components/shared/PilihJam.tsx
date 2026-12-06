@@ -1,7 +1,7 @@
 // src/components/shared/PilihJam.tsx
-// Dropdown Time Picker berbentuk Modal bottom-sheet: ketuk kolom untuk membuka
-// sheet berisi dua kolom gulir terpisah — Jam (00–23) dan Menit (kelipatan 5).
-// Modal terpisah dari ScrollView form agar tidak berebut gesture scroll.
+// Komponen time picker modal bottom-sheet dengan dua kolom gulir terpisah untuk Jam (00–23) dan Menit (kelipatan 5).
+// Dipakai pada formulir jadwal/sesi asisten agar tidak berebut gesture scroll dengan ScrollView form,
+// dan mengembalikan string waktu berformat "HH:MM" melalui callback `onChange`.
 import { useState } from "react";
 import {
   Modal,
@@ -17,6 +17,7 @@ import {
 import { warna } from "../../theme";
 import { parseJam } from "../../utils/waktuSesi";
 
+// Helper memformat angka satuan menjadi string dua digit (mis. 5 -> "05").
 const dua = (n: number) => String(n).padStart(2, "0");
 
 const JAM = Array.from({ length: 24 }, (_, i) => dua(i)); // "00".."23"
@@ -32,6 +33,7 @@ type Props = {
   placeholder?: string;
 };
 
+// Subkomponen satu kolom pemilih gulir (Jam atau Menit) yang menyelaraskan indeks terpilih saat guliran berhenti.
 function KolomGulir({
   data,
   index,
@@ -43,6 +45,7 @@ function KolomGulir({
   label: string;
   onPilih: (i: number) => void;
 }) {
+  // Menghitung indeks item terdekat dari posisi scroll vertikal lalu melaporkannya lewat `onPilih`.
   const saatBerhentiGulir = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.y / TINGGI_ITEM);
     onPilih(Math.max(0, Math.min(data.length - 1, i)));
@@ -73,11 +76,13 @@ function KolomGulir({
   );
 }
 
+// Komponen utama kolom pilih jam beserta modal bottom-sheet pemilih Jam dan Menit.
 export function PilihJam({ value, onChange, placeholder = "Pilih jam" }: Props) {
   const [terbuka, setTerbuka] = useState(false);
   const [jamIdx, setJamIdx] = useState(8); // default 08
   const [menitIdx, setMenitIdx] = useState(0);
 
+  // Membuka modal sambil menyinkronkan posisi awal guliran jam & menit berdasarkan nilai `value` saat ini.
   const buka = () => {
     const p = parseJam(value);
     setJamIdx(p ? Math.max(0, Math.min(23, p.jam)) : 8);
@@ -85,18 +90,22 @@ export function PilihJam({ value, onChange, placeholder = "Pilih jam" }: Props) 
     setTerbuka(true);
   };
 
+  // Mengirim nilai gabungan "HH:MM" ke komponen induk melalui `onChange`.
   const commit = (j: number, m: number) => onChange(`${JAM[j]}:${MENIT[m]}`);
 
+  // Handler perubahan indeks jam dari KolomGulir.
   const pilihJam = (i: number) => {
     setJamIdx(i);
     commit(i, menitIdx);
   };
 
+  // Handler perubahan indeks menit dari KolomGulir.
   const pilihMenit = (i: number) => {
     setMenitIdx(i);
     commit(jamIdx, i);
   };
 
+  // Handler tombol Selesai: memastikan nilai terakhir tersimpan via `commit` lalu menutup modal.
   const selesai = () => {
     commit(jamIdx, menitIdx);
     setTerbuka(false);
@@ -104,6 +113,7 @@ export function PilihJam({ value, onChange, placeholder = "Pilih jam" }: Props) 
 
   return (
     <View style={styles.wrap}>
+      {/* Kolom pemicu untuk membuka modal bottom-sheet pemilih jam */}
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={value || placeholder}
@@ -150,6 +160,7 @@ export function PilihJam({ value, onChange, placeholder = "Pilih jam" }: Props) 
               />
             </View>
 
+            {/* Tombol Selesai untuk menerapkan jam terpilih dan menutup modal */}
             <TouchableOpacity
               accessibilityRole="button"
               activeOpacity={0.9}

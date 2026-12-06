@@ -1,4 +1,7 @@
 // src/components/asisten/InformasiSesi.tsx
+// Komponen presentasional untuk menampilkan baris informasi Waktu dan Lokasi/Kelas
+// dari suatu sesi praktikum. Dipakai oleh KartuJadwal.tsx dan layar detail sesi
+// asisten (app/asisten/[sesiId].tsx), dengan format waktu dari utils/waktuSesi.ts.
 import { StyleSheet, Text, View } from "react-native";
 import type { Sesi } from "../../types";
 import { teksWaktuSesi } from "../../utils/waktuSesi";
@@ -9,6 +12,7 @@ type InformasiSesiProps = {
   kelasLabel?: string;
 };
 
+// Menampilkan pasangan label-nilai Waktu dan Lokasi/Kelas untuk sebuah sesi.
 export function InformasiSesi({ sesi, kelasLabel }: InformasiSesiProps) {
   const lokasi = [sesi.ruangan?.trim(), kelasLabel?.trim()]
     .filter(Boolean)

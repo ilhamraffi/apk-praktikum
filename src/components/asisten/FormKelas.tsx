@@ -1,6 +1,8 @@
 // src/components/asisten/FormKelas.tsx
-// Form tambah/ubah kelas. Dipasang secara kondisional oleh layar induk
-// (dirender hanya saat form terbuka) sehingga state terinisialisasi dari `awal`.
+// Modal form tambah/ubah kelas praktikum. Dipanggil dari layar manajemen kelas
+// (KelolaKelasAslab.tsx / app/asisten/kelas.tsx), memvalidasi nama & kode kelas,
+// lalu meneruskan data ke callback `onSimpan` (menulis ke koleksi Firestore `classes`).
+// Dipasang kondisional oleh layar induk agar state terinisialisasi dari `awal`.
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -23,12 +25,14 @@ type FormKelasProps = {
   onSimpan: (input: { nama: string; kode: string }) => Promise<unknown>;
 };
 
+// Komponen modal bottom-sheet untuk input nama dan kode kelas praktikum.
 export function FormKelas({ awal, onBatal, onSimpan }: FormKelasProps) {
   const [nama, setNama] = useState(awal?.nama ?? "");
   const [kode, setKode] = useState(awal?.kode ?? "");
   const [memproses, setMemproses] = useState(false);
   const [error, setError] = useState("");
 
+  // Validasi input lalu panggil callback onSimpan ke layar induk; tutup modal bila sukses.
   const submit = async () => {
     setError("");
     if (!nama.trim() || !kode.trim()) {
@@ -75,6 +79,7 @@ export function FormKelas({ awal, onBatal, onSimpan }: FormKelasProps) {
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
+            {/* Tombol simpan memicu validasi dan pemanggilan onSimpan ke layar induk */}
             <Pressable
               accessibilityRole="button"
               onPress={submit}
@@ -85,6 +90,7 @@ export function FormKelas({ awal, onBatal, onSimpan }: FormKelasProps) {
                 {memproses ? "Menyimpan..." : "Simpan"}
               </Text>
             </Pressable>
+            {/* Tombol batal menutup modal tanpa menyimpan perubahan */}
             <Pressable
               accessibilityRole="button"
               onPress={onBatal}

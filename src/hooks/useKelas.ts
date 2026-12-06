@@ -1,6 +1,7 @@
 // src/hooks/useKelas.ts
-// Pengelolaan kelas (CRUD) & penugasan asprak/praktikan oleh Aslab,
-// serta pembacaan kelas tanggung jawab Asprak secara real-time.
+// Peran: Hook real-time dan operasi CRUD kelas, penugasan asprak, serta distribusi praktikan oleh Aslab.
+// Alur: Dipakai layar manajemen kelas Aslab (`src/app/(aslab)/*`) serta daftar kelas/sesi Asisten (`src/app/(asisten)/*`);
+// membaca dan menulis koleksi Firestore `classes`, `sessions`, subkoleksi `attendance`, serta memverifikasi peran di `users`.
 import { useEffect, useMemo, useState } from "react";
 import {
   addDoc,
@@ -48,6 +49,7 @@ export function asistenPunyaAksesKelas(
   return daftarAsprakKelas(kelas).includes(uid);
 }
 
+/** Memverifikasi bahwa pengguna yang sedang login memiliki peran `ASLAB` di Firestore `users/{uid}` sebelum mengubah data kelas. */
 async function pastikanPenggunaAslab(): Promise<string> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
@@ -74,6 +76,7 @@ export function useDaftarKelas(opsi?: { semua?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Dengarkan seluruh dokumen koleksi Firestore `classes` terurut berdasarkan kode kelas
   useEffect(() => {
     const q = query(collection(db, "classes"), orderBy("kode", "asc"));
     const unsub = onSnapshot(
@@ -107,6 +110,7 @@ export function useDaftarKelas(opsi?: { semua?: boolean }) {
   return { kelas, mapKelas, loading, error };
 }
 
+/** Membuat dokumen kelas baru di koleksi Firestore `classes` (khusus peran Aslab). */
 export async function buatKelas(input: {
   nama: string;
   kode: string;
@@ -126,6 +130,7 @@ export async function buatKelas(input: {
   return ref.id;
 }
 
+/** Memperbarui nama/kode kelas di `classes/{id}` sekaligus menyinkronkan `namaPraktikum` pada seluruh dokumen `sessions` terkait. */
 export async function perbaruiKelas(
   id: string,
   input: { nama: string; kode: string },
@@ -158,6 +163,7 @@ export async function hapusKelas(id: string): Promise<void> {
   await deleteDoc(doc(db, "classes", id));
 }
 
+/** Helper internal untuk menghapus subkoleksi `sessions/{sesiId}/attendance` lalu menghapus dokumen sesinya. */
 async function hapusSesiDalam(sesiId: string): Promise<void> {
   try {
     const attSnap = await getDocs(
@@ -175,6 +181,7 @@ async function hapusSesiDalam(sesiId: string): Promise<void> {
   await deleteDoc(doc(db, "sessions", sesiId));
 }
 
+/** Menambahkan akun praktikan (`role === "PRAKTIKAN"`) ke array `pesertaUids` pada dokumen `classes/{kelasId}`. Khusus Aslab. */
 export async function tambahPeserta(
   kelasId: string,
   uid: string,
@@ -193,6 +200,7 @@ export async function tambahPeserta(
   });
 }
 
+/** Menghapus UID praktikan dari array `pesertaUids` pada dokumen `classes/{kelasId}`. Khusus Aslab. */
 export async function hapusPeserta(
   kelasId: string,
   uid: string,

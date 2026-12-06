@@ -1,5 +1,7 @@
 // src/utils/aktivitasLab.ts
-// Utilitas murni untuk SRS-12, SRS-13, SRS-14, dan SRS-15 (Peta, Aktivitas Lab, & Notifikasi).
+// Peran: Utilitas murni untuk fitur Peta Laboratorium, ringkasan aktivitas lab, dan validasi rute notifikasi (SRS-12 s.d. SRS-15).
+// Alur terhubung: Dipakai oleh layar peta (`src/app/peta.tsx`), komponen peta OSM, serta listener
+// tap push notification FCM (`src/hooks/useNotifikasi*.ts` / `src/app/_layout.tsx`) untuk memvalidasi route tujuan.
 import type { Kelas, Lab, Sesi } from "../types";
 import { keDate, teksWaktuSesi, urutkanSesi } from "./waktuSesi";
 
@@ -27,6 +29,7 @@ export function sesiCocokDenganLab(sesi: Sesi, lab: Lab): boolean {
   return false;
 }
 
+/** Membentuk label tampilan kelas dari peta dokumen `classes/{classId}` atau fallback nama praktikum. */
 export function formatLabelKelas(
   classId: string,
   mapKelas: ReadonlyMap<string, Kelas>,
@@ -85,6 +88,7 @@ export function ringkasAktivitasLab(
   };
 }
 
+/** Memformat item sesi terbungkus kelas menjadi objek tampilan ringkas untuk kartu aktivitas laboratorium. */
 export function formatRingkasanSesiLab(item: SesiDenganKelas): {
   namaPraktikum: string;
   modul: string;
@@ -101,6 +105,7 @@ export function formatRingkasanSesiLab(item: SesiDenganKelas): {
   };
 }
 
+// Daftar pola rute Expo Router internal yang diizinkan sebagai tujuan deep-link dari payload FCM.
 const RUTE_NOTIFIKASI_VALID = [
   /^\/praktikan\/[A-Za-z0-9_-]+$/,
   /^\/praktikan\/presensi\/[A-Za-z0-9_-]+$/,
@@ -137,6 +142,7 @@ export interface TileOsmInfo {
 const UKURAN_TILE_PX = 256;
 const SUBDOMAIN_OSM = ["a", "b", "c"] as const;
 
+/** Memetakan lebar cakupan area (meter) ke tingkat zoom OpenStreetMap (14..18). */
 export function spanMeterKeZoomOsm(spanMeter: number): number {
   if (spanMeter <= 130) return 18;
   if (spanMeter <= 300) return 17;
@@ -145,6 +151,7 @@ export function spanMeterKeZoomOsm(spanMeter: number): number {
   return 14;
 }
 
+/** Mengonversi koordinat geografis (latitude, longitude) menjadi koordinat piksel dunia Web Mercator. */
 export function latLngKePikselDunia(
   lat: number,
   lng: number,
@@ -206,6 +213,7 @@ export function hitungTileOsmKanvas(
       const topPx = Math.round(
         tinggiKanvas / 2 + (ty * UKURAN_TILE_PX - pusatDunia.y),
       );
+      // Susun URL tile PNG dari server OpenStreetMap dan posisi relatifnya terhadap pusat kanvas.
       tiles.push({
         key: `${zoom}-${txNorm}-${ty}`,
         url: `https://${sub}.tile.openstreetmap.org/${zoom}/${txNorm}/${ty}.png`,
@@ -252,7 +260,8 @@ export function proyeksikanTitikKeKanvas(
 
 /**
  * SRS-14: Mengekstrak dan memvalidasi route dari payload `data.route` FCM
- * yang dikirim oleh `functions/src/index.ts`.
+ * yang dikirim oleh backend notifikasi (`backend/api/notifikasi/kirim.ts`, `catat.ts`, `webhook.ts`)
+ * agar navigasi `router.push` hanya mengarah ke layar internal yang aman.
  */
 export function ambilRuteNotifikasi(pesan: unknown): string | null {
   if (!pesan || typeof pesan !== "object") return null;

@@ -1,4 +1,10 @@
-// src/app/peta/index.tsx
+/*
+ * Layar peta laboratorium interaktif bersama (`/peta`) untuk Asisten dan Praktikan.
+ * Membaca data laboratorium real-time (`useDaftarLab` -> Firestore `labs`), jadwal/sesi aktif
+ * (`useDaftarSesi` / `useJadwalPraktikan`), GPS perangkat (`useLokasiPerangkat`), dan tile OpenStreetMap.
+ * Mengarah kembali ke `/asisten` atau `/praktikan`, ke `/asisten/lab` (Atur lab), serta ke detail sesi/presensi
+ * (`/asisten/[sesiId]`, `/praktikan/presensi/[sessionId]`, `/praktikan/[sesiId]`).
+ */
 // SRS-12 (Peta Laboratorium Interaktif), SRS-13 (Aktivitas Laboratorium Real-Time),
 // dan SRS-15 (Penanganan Izin & Kondisi Perangkat).
 import { Link, useIsFocused, useRouter } from "expo-router";
@@ -47,6 +53,7 @@ import {
 
 const LEVEL_ZOOM_METER = [120, 250, 500, 1200, 3000] as const;
 
+// Memastikan koordinat latitude dan longitude laboratorium valid dalam rentang geografis.
 function koordinatLabValid(lab: Lab): boolean {
   return (
     typeof lab.latitude === "number" &&
@@ -60,6 +67,7 @@ function koordinatLabValid(lab: Lab): boolean {
   );
 }
 
+// Komponen layar utama peta sebaran laboratorium dan ringkasan aktivitas praktikum real-time.
 export default function PetaLaboratoriumScreen() {
   const router = useRouter();
   const halamanAktif = useIsFocused();
@@ -94,6 +102,7 @@ export default function PetaLaboratoriumScreen() {
   const sedangMencariLokasi = lokasi.status === "memuat" && !lokasi.koordinat;
   const lokasiTimeout = sedangMencariLokasi && timeoutPercobaan === percobaanLokasi;
 
+  // Memicu status timeout jika pencarian lokasi GPS melebihi BATAS_TUNGGU_LOKASI_MS.
   useEffect(() => {
     if (!sedangMencariLokasi) return;
     const target = percobaanLokasi;
@@ -148,20 +157,24 @@ export default function PetaLaboratoriumScreen() {
 
   const spanMeter = LEVEL_ZOOM_METER[indeksZoom] ?? 250;
 
+  // Memilih laboratorium tertentu dan memusatkan kanvas peta pada koordinat lab tersebut.
   const pilihLab = (item: Lab) => {
     setLabTerpilihId(item.id ?? null);
     setFokusMode("lab");
     setPusatManual(null);
   };
 
+  // Memperbesar tampilan peta dengan menurunkan span meter ke level zoom lebih dekat.
   const perbesarPeta = () => {
     setIndeksZoom((prev) => Math.max(0, prev - 1));
   };
 
+  // Memperkecil tampilan peta dengan menaikkan span meter ke level zoom lebih luas.
   const perkecilPeta = () => {
     setIndeksZoom((prev) => Math.min(LEVEL_ZOOM_METER.length - 1, prev + 1));
   };
 
+  // Kembali ke layar sebelumnya, atau ke beranda /asisten atau /praktikan jika stack kosong.
   const kembali = () => {
     if (router.canGoBack()) {
       router.back();
@@ -211,6 +224,7 @@ export default function PetaLaboratoriumScreen() {
               Sebaran lokasi & aktivitas praktikum real-time
             </Text>
           </View>
+          {/* Tautan khusus Asisten menuju halaman pengelolaan laboratorium (/asisten/lab) */}
           {role === "ASISTEN" ? (
             <Link href="/asisten/lab" asChild>
               <TouchableOpacity
@@ -348,6 +362,7 @@ export default function PetaLaboratoriumScreen() {
   );
 }
 
+// Kanvas peta berbasis tile OpenStreetMap yang mendukung geser (pan), zoom, marker lab, dan posisi pengguna.
 function KanvasPetaInteraktif({
   daftarLab,
   labTerpilih,
@@ -391,12 +406,14 @@ function KanvasPetaInteraktif({
     typeof PanResponder.create
   > | null>(null);
 
+  // Menyelaraskan ref dengan nilai pusat, span, dan callback terbaru di setiap render.
   useEffect(() => {
     pusatRef.current = pusat;
     spanMeterRef.current = spanMeter;
     onPindahPusatRef.current = onPindahPusat;
   });
 
+  // Menginisialisasi PanResponder sekali untuk menggeser pusat koordinat peta secara manual.
   useEffect(() => {
     setPanResponder(
       PanResponder.create({
@@ -430,6 +447,7 @@ function KanvasPetaInteraktif({
     );
   }, []);
 
+  // Menyimpan ukuran aktual kanvas peta untuk perhitungan proyeksi tile dan marker.
   const handleLayoutKanvas = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     if (width > 80 && height > 80) {
@@ -738,6 +756,7 @@ function KanvasPetaInteraktif({
   );
 }
 
+// Memuat seluruh sesi dan kelas dari Firestore untuk ditampilkan pada panel aktivitas lab versi Asisten.
 function PanelAktivitasAsisten({
   lab,
   koordinatPengguna,
@@ -768,6 +787,7 @@ function PanelAktivitasAsisten({
   );
 }
 
+// Memuat jadwal sesi praktikan yang sedang login untuk ditampilkan pada panel aktivitas lab versi Praktikan.
 function PanelAktivitasPraktikan({
   uid,
   lab,
@@ -794,6 +814,7 @@ function PanelAktivitasPraktikan({
   );
 }
 
+// Kartu detail laboratorium yang menampilkan koordinat, jarak dari pengguna, sesi berlangsung, dan jadwal berikutnya.
 export function DetailAktivitasLabCard({
   lab,
   sesi,
@@ -832,6 +853,7 @@ export function DetailAktivitasLabCard({
     }
   }, [koordinatPengguna, lab]);
 
+  // Menavigasi ke pengelolaan sesi (/asisten/[sesiId]), presensi aktif (/praktikan/presensi/[sessionId]), atau detail sesi (/praktikan/[sesiId]).
   const bukaSesi = (item: SesiDenganKelas) => {
     const id = item.sesi.id?.trim();
     if (!id) return;
@@ -958,6 +980,7 @@ export function DetailAktivitasLabCard({
   );
 }
 
+// Kartu ringkasan satu sesi praktikum di dalam detail lab yang dapat diketuk untuk membuka sesi.
 function KartuSesiLab({
   item,
   peran,

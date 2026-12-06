@@ -1,4 +1,7 @@
 // src/components/asisten/KelolaPeserta.tsx
+// Modal bottom-sheet untuk menambah dan menghapus peserta (praktikan) pada sebuah
+// kelas. Dipanggil dari KelolaKelasAslab.tsx / layar kelas asisten, dan meneruskan
+// perubahan ke callback `onTambah` dan `onHapus` (memperbarui `pesertaUids` di Firestore `classes`).
 import { useState } from "react";
 import {
   Modal,
@@ -22,6 +25,7 @@ type KelolaPesertaProps = {
   onHapus: (uid: string) => Promise<void>;
 };
 
+// Komponen modal pengelola daftar praktikan terdaftar dan praktikan tersedia untuk satu kelas.
 export function KelolaPeserta({
   visible,
   kelas,
@@ -37,6 +41,7 @@ export function KelolaPeserta({
   const peserta = hanyaPraktikan.filter((u) => u.uid && setUid.includes(u.uid));
   const tersedia = hanyaPraktikan.filter((u) => u.uid && !setUid.includes(u.uid));
 
+  // Membungkus aksi tambah/hapus per UID agar tombol menampilkan status sibuk hingga selesai.
   const aksi = async (uid: string, fn: () => Promise<void>) => {
     setBusyUid(uid);
     try {
@@ -68,6 +73,7 @@ export function KelolaPeserta({
                     <Text style={styles.rowName}>{u.nama}</Text>
                     <Text style={styles.rowNim}>{u.nim}</Text>
                   </View>
+                  {/* Memanggil onHapus untuk mengeluarkan praktikan dari daftar peserta kelas */}
                   <TouchableOpacity
                     disabled={busyUid === u.uid}
                     onPress={() => aksi(u.uid!, () => onHapus(u.uid!))}
@@ -93,6 +99,7 @@ export function KelolaPeserta({
                     <Text style={styles.rowName}>{u.nama}</Text>
                     <Text style={styles.rowNim}>{u.nim}</Text>
                   </View>
+                  {/* Memanggil onTambah untuk mendaftarkan praktikan ke dalam kelas */}
                   <TouchableOpacity
                     disabled={busyUid === u.uid}
                     onPress={() => aksi(u.uid!, () => onTambah(u.uid!))}
@@ -107,6 +114,7 @@ export function KelolaPeserta({
             )}
           </ScrollView>
 
+          {/* Menutup modal kelola peserta kembali ke layar kelas */}
           <Pressable
             accessibilityRole="button"
             onPress={onBatal}

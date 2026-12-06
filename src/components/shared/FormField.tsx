@@ -1,6 +1,6 @@
 // src/components/shared/FormField.tsx
-// Kolom form dengan label, tanda bintang merah untuk kolom wajib,
-// serta border dan pesan merah saat `error` terisi.
+// Komponen kolom input teks standar dengan label, indikator wajib (*), tombol tampil/sembunyi kata sandi, dan umpan balik error.
+// Dipakai ulang pada layar autentikasi (masuk/daftar), profil, serta formulir input asisten dan praktikan.
 import { useState } from "react";
 import {
   Pressable,
@@ -18,6 +18,7 @@ type FormFieldProps = TextInputProps & {
   error?: string;
 };
 
+// Membungkus TextInput dengan status visibilitas kata sandi internal dan tampilan validasi error.
 export function FormField({
   label,
   wajib = false,
@@ -43,6 +44,7 @@ export function FormField({
           accessibilityLabel={wajib ? `${label}, wajib diisi` : label}
           style={[styles.input, style]}
         />
+        {/* Tombol toggle tampilkan/sembunyikan isi kata sandi saat `secureTextEntry` aktif */}
         {rahasia ? (
           <Pressable
             accessibilityRole="button"
