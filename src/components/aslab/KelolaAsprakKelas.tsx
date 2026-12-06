@@ -1,5 +1,7 @@
 // src/components/aslab/KelolaAsprakKelas.tsx
-// Modal penugasan Asprak (role ASISTEN) ke dalam kelas praktikum oleh Aslab.
+// Modal bottom-sheet bagi Aslab untuk menugaskan atau melepas Asprak (role ASISTEN)
+// pada satu kelas praktikum. Dipanggil dari KelolaKelasAslab.tsx, dan meneruskan
+// perubahan ke `onTambah` / `onHapus` (memperbarui `asprakUids` pada Firestore `classes`).
 import { useState } from "react";
 import {
   Modal,
@@ -25,6 +27,7 @@ type KelolaAsprakKelasProps = {
   onHapus: (uid: string) => Promise<void>;
 };
 
+// Komponen modal pengelola daftar Asprak yang ditugaskan dan Asprak yang tersedia untuk kelas.
 export function KelolaAsprakKelas({
   visible,
   kelas,
@@ -41,6 +44,7 @@ export function KelolaAsprakKelas({
   const ditugaskan = hanyaAsprak.filter((u) => u.uid && setUid.includes(u.uid));
   const tersedia = hanyaAsprak.filter((u) => u.uid && !setUid.includes(u.uid));
 
+  // Membungkus operasi tambah/lepas Asprak per UID dengan indikator loading & penanganan error.
   const aksi = async (uid: string, fn: () => Promise<void>) => {
     setBusyUid(uid);
     setError(null);
@@ -77,6 +81,7 @@ export function KelolaAsprakKelas({
                     <Text style={styles.rowName}>{u.nama}</Text>
                     <Text style={styles.rowNim}>{u.nim || u.email}</Text>
                   </View>
+                  {/* Memanggil onHapus untuk melepas penugasan Asprak dari kelas */}
                   <TouchableOpacity
                     disabled={busyUid === u.uid}
                     onPress={() => void aksi(u.uid!, () => onHapus(u.uid!))}
@@ -102,6 +107,7 @@ export function KelolaAsprakKelas({
                     <Text style={styles.rowName}>{u.nama}</Text>
                     <Text style={styles.rowNim}>{u.nim || u.email}</Text>
                   </View>
+                  {/* Memanggil onTambah untuk menugaskan Asprak ke kelas ini */}
                   <TouchableOpacity
                     disabled={busyUid === u.uid}
                     onPress={() => void aksi(u.uid!, () => onTambah(u.uid!))}
@@ -116,6 +122,7 @@ export function KelolaAsprakKelas({
             )}
           </ScrollView>
 
+          {/* Menutup modal penugasan Asprak kembali ke daftar kelas */}
           <Pressable
             accessibilityRole="button"
             onPress={onBatal}

@@ -1,4 +1,9 @@
-// SRS-07 — area Fauzan; tautan masuk dari menu Ilham disiapkan dalam handoff.
+/**
+ * Layar daftar pengajuan izin Praktikan untuk Asisten (`/asisten/izin`, SRS-07).
+ * Melindungi akses lewat `AksesIzinAsisten`, membaca pengajuan dari Firestore (`izin` / `leave_requests`)
+ * via `useDaftarIzinAsisten` berdasarkan filter status (`pending`, `approved`, `rejected`),
+ * dan menavigasi setiap item ke layar detail keputusan `/asisten/izin/[izinId]`.
+ */
 import { Link } from "expo-router";
 import { useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -11,14 +16,18 @@ import type { StatusIzin } from "../../../types";
 import { formatWaktuIzin, LABEL_STATUS_IZIN } from "../../../utils/izinAsisten";
 import { warna } from "../../../theme";
 
+// Daftar tab filter status pengajuan izin
 const FILTER: StatusIzin[] = ["pending", "approved", "rejected"];
 
+// Komponen root rute yang membungkus daftar izin dengan guard autentikasi asisten
 export default function DaftarIzinAsistenScreen() {
   return <AksesIzinAsisten>{(uid) => <DaftarIzin key={uid} asistenUid={uid} />}</AksesIzinAsisten>;
 }
 
+// Daftar pengajuan izin dengan filter status dan pemantauan real-time per asisten
 function DaftarIzin({ asistenUid }: { asistenUid: string }) {
   const [status, setStatus] = useState<StatusIzin>("pending");
+  // Langganan real-time pengajuan izin sesuai status filter aktif
   const hasil = useDaftarIzinAsisten(asistenUid, status);
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
@@ -31,6 +40,7 @@ function DaftarIzin({ asistenUid }: { asistenUid: string }) {
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>Pemeriksaan izin</Text>
             <Text style={styles.subtitle}>Periksa alasan dan lihat analisa bedasarkan AI</Text>
+            {/* Pil filter status pengajuan (menunggu, disetujui, ditolak) */}
             <View style={styles.filters}>
               {FILTER.map((nilai) => (
                 <TouchableOpacity key={nilai} accessibilityRole="button" accessibilityState={{ selected: status === nilai }} onPress={() => setStatus(nilai)} style={[styles.filter, status === nilai && styles.activeFilter]}>
@@ -48,6 +58,7 @@ function DaftarIzin({ asistenUid }: { asistenUid: string }) {
             <IdentitasPengajuanIzin asistenUid={asistenUid} pengajuan={item} />
             <Text style={styles.subtitle}>Diajukan: {formatWaktuIzin(item.dibuatPada)}</Text>
             <AlasanPengajuanIzin pengajuan={item} ringkas />
+            {/* Navigasi menuju detail & panel keputusan izin (/asisten/izin/[izinId]) */}
             <Link href={{ pathname: "/asisten/izin/[izinId]", params: { izinId: item.id! } }} asChild>
               <TouchableOpacity accessibilityRole="link" style={styles.detailButton}><Text style={styles.link}>Lihat detail pengajuan</Text></TouchableOpacity>
             </Link>
@@ -56,6 +67,7 @@ function DaftarIzin({ asistenUid }: { asistenUid: string }) {
         ListEmptyComponent={hasil.error ? (
           <View style={styles.feedback}>
             <ErrorBanner message={hasil.error} />
+            {/* Aksi memuat ulang daftar izin jika terjadi kegagalan koneksi */}
             <TouchableOpacity accessibilityRole="button" onPress={hasil.cobaLagi} style={styles.linkButton}><Text style={styles.link}>Coba lagi</Text></TouchableOpacity>
           </View>
         ) : hasil.loading ? <Loading label="Memuat pengajuan izin..." /> : (

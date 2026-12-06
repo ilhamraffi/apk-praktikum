@@ -1,5 +1,9 @@
 // src/components/aslab/KelolaKelasAslab.tsx
 // Panel manajemen Kelas praktikum & penugasan Asprak/Praktikan oleh Aslab.
+// Dipasang pada layar manajemen Aslab (`app/aslab/kelola.tsx`), membaca/menulis
+// koleksi Firestore `classes` dan `users` lewat `hooks/useKelas.ts` & `usePeserta.ts`,
+// membuka modal FormKelas/KelolaAsprakKelas/KelolaPeserta/KonfirmasiHapus, serta
+// menavigasi ke `/aslab/bulk` untuk fitur impor peserta Bulk CSV.
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -31,6 +35,7 @@ type KelolaKelasAslabProps = {
   onJumlahBerubah?: (ringkasan: { tampil: number; total: number }) => void;
 };
 
+// Komponen daftar kelas Aslab lengkap dengan filter pencarian, CRUD kelas, dan kelola anggota.
 export function KelolaKelasAslab({
   kataKunci = "",
   onResetCari,
@@ -71,6 +76,7 @@ export function KelolaKelasAslab({
     });
   }, [kelas, kueriBersih, mapAsprak]);
 
+  // Melaporkan jumlah kelas yang tampil dan total kelas ke layar induk untuk badge/counter tab.
   useEffect(() => {
     onJumlahBerubah?.({ tampil: kelasTampil.length, total: kelas.length });
   }, [kelasTampil.length, kelas.length, onJumlahBerubah]);
@@ -78,6 +84,7 @@ export function KelolaKelasAslab({
   const kelasPeserta = kelasPesertaId ? (mapKelas.get(kelasPesertaId) ?? null) : null;
   const kelasAsprak = kelasAsprakId ? (mapKelas.get(kelasAsprakId) ?? null) : null;
 
+  // Menghapus dokumen kelas (beserta seluruh sesinya) di Firestore setelah dikonfirmasi.
   const konfirmasiHapus = async () => {
     if (!kelasDihapus?.id) return;
     setMemprosesHapus(true);
@@ -111,6 +118,7 @@ export function KelolaKelasAslab({
             </Text>
 
             <View style={styles.topActions}>
+              {/* Membuka modal FormKelas dalam mode tambah kelas baru */}
               <TouchableOpacity
                 style={styles.primaryBtn}
                 onPress={() => {
@@ -120,6 +128,7 @@ export function KelolaKelasAslab({
               >
                 <Text style={styles.primaryText}>Tambah kelas</Text>
               </TouchableOpacity>
+              {/* Navigasi ke layar `/aslab/bulk` untuk impor massal peserta lewat file CSV */}
               <TouchableOpacity
                 style={styles.secondaryBtn}
                 onPress={() => router.push("/aslab/bulk" as Href)}
@@ -159,6 +168,7 @@ export function KelolaKelasAslab({
               </View>
 
               <View style={styles.memberActions}>
+                {/* Membuka modal KelolaAsprakKelas untuk kelas ini */}
                 <TouchableOpacity
                   style={styles.memberBtn}
                   onPress={() => setKelasAsprakId(item.id ?? null)}
@@ -167,6 +177,7 @@ export function KelolaKelasAslab({
                     Asprak ({asprakUids.length})
                   </Text>
                 </TouchableOpacity>
+                {/* Membuka modal KelolaPeserta untuk mengatur praktikan di kelas ini */}
                 <TouchableOpacity
                   style={styles.memberBtn}
                   onPress={() => setKelasPesertaId(item.id ?? null)}
@@ -178,6 +189,7 @@ export function KelolaKelasAslab({
               </View>
 
               <View style={styles.cardActions}>
+                {/* Membuka modal FormKelas dalam mode ubah data kelas */}
                 <TouchableOpacity
                   style={styles.editBtn}
                   onPress={() => {
@@ -187,6 +199,7 @@ export function KelolaKelasAslab({
                 >
                   <Text style={styles.editText}>Ubah</Text>
                 </TouchableOpacity>
+                {/* Memicu dialog KonfirmasiHapus untuk menghapus kelas */}
                 <TouchableOpacity
                   style={styles.deleteBtn}
                   onPress={() => setKelasDihapus(item)}
@@ -225,6 +238,7 @@ export function KelolaKelasAslab({
         }
       />
 
+      {/* Modal tambah/ubah kelas (menulis ke Firestore `classes`) */}
       {formTerbuka ? (
         <FormKelas
           awal={editKelas}
@@ -235,6 +249,7 @@ export function KelolaKelasAslab({
         />
       ) : null}
 
+      {/* Modal kelola penugasan Asprak untuk kelas terpilih */}
       {kelasAsprak?.id ? (
         <KelolaAsprakKelas
           visible
@@ -246,6 +261,7 @@ export function KelolaKelasAslab({
         />
       ) : null}
 
+      {/* Modal kelola peserta praktikan untuk kelas terpilih */}
       {kelasPeserta?.id ? (
         <KelolaPeserta
           visible
@@ -257,6 +273,7 @@ export function KelolaKelasAslab({
         />
       ) : null}
 
+      {/* Dialog konfirmasi sebelum menghapus kelas dan seluruh sesinya */}
       <KonfirmasiHapus
         visible={Boolean(kelasDihapus)}
         judul="Hapus kelas?"

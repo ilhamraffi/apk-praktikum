@@ -1,5 +1,6 @@
 // src/components/shared/DropdownFilterWaktu.tsx
-// Dropdown ringkas untuk menyaring jadwal praktikum berdasarkan waktu (Semua / Hari ini / Minggu ini / Bulan ini).
+// Dropdown berbasis modal untuk menyaring daftar jadwal praktikum berdasarkan rentang waktu (Semua / Hari ini / Minggu ini / Bulan ini).
+// Dipakai bersama pada layar beranda/jadwal asisten dan praktikan, lalu mengembalikan kunci filter terpilih lewat callback `onUbah`.
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { radius, warna } from "../../theme";
@@ -12,6 +13,7 @@ const OPSI_FILTER: { key: FilterWaktu; label: string }[] = [
   { key: "bulan", label: "Bulan ini" },
 ];
 
+// Merender tombol pemicu filter dan modal daftar opsi rentang waktu jadwal.
 export function DropdownFilterWaktu({
   nilai,
   onUbah,
@@ -24,6 +26,7 @@ export function DropdownFilterWaktu({
 
   return (
     <View style={styles.wrap}>
+      {/* Tombol pemicu untuk membuka modal pilihan filter waktu */}
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={`Filter jadwal: ${terpilih.label}`}
@@ -36,6 +39,7 @@ export function DropdownFilterWaktu({
         <Text accessible={false} style={styles.triggerArrow}>▾</Text>
       </TouchableOpacity>
 
+      {/* Modal overlay daftar opsi filter; memilih opsi akan memanggil `onUbah` lalu menutup modal */}
       <Modal
         visible={terbuka}
         transparent

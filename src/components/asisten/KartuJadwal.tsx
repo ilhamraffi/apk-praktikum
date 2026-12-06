@@ -1,4 +1,7 @@
 // src/components/asisten/KartuJadwal.tsx
+// Kartu ringkasan satu sesi praktikum pada daftar jadwal asisten.
+// Dipakai pada layar daftar sesi asisten (app/asisten/index.tsx) dan mengarahkan
+// pengguna ke layar detail presensi sesi `/asisten/[sesiId]` saat ditekan.
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { Sesi } from "../../types";
@@ -6,6 +9,7 @@ import { InformasiSesi } from "./InformasiSesi";
 import { StatusSesi } from "./StatusSesi";
 import { radius, warna } from "../../theme";
 
+// Komponen kartu sesi praktikum yang menampilkan status, nama, modul, info sesi, dan aksi kelola.
 export function KartuJadwal({
   sesi,
   kelasLabel,
@@ -16,6 +20,7 @@ export function KartuJadwal({
   const router = useRouter();
   const nama = sesi.namaPraktikum?.trim() || "Praktikum";
   const modul = sesi.modul?.trim();
+  // Navigasi ke layar detail & pengelolaan presensi sesi `/asisten/[sesiId]`.
   const bukaDetail = () => {
     const id = sesi.id?.trim();
     if (!id) return;
@@ -23,6 +28,7 @@ export function KartuJadwal({
   };
 
   return (
+    /* Menekan kartu mengarahkan ke layar detail sesi `/asisten/[sesiId]` */
     <TouchableOpacity
       accessibilityRole="link"
       accessibilityLabel={`Lihat detail ${nama}, kelas ${kelasLabel ?? "-"}`}
@@ -40,6 +46,7 @@ export function KartuJadwal({
         {modul ? <Text style={styles.module}>{modul}</Text> : null}
       </View>
       <InformasiSesi sesi={sesi} kelasLabel={kelasLabel} />
+      {/* Tombol aksi cepat menuju layar kelola presensi `/asisten/[sesiId]` */}
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={`Kelola presensi ${nama}`}

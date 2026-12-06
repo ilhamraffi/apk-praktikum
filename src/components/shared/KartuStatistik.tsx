@@ -1,10 +1,12 @@
 // src/components/shared/KartuStatistik.tsx
-// Kartu angka besar + label, disusun sebaris di beranda.
+// Komponen kartu ringkasan satu metrik (angka besar dan label keterangan) yang dirancang untuk disusun sebaris.
+// Dipakai pada layar beranda asisten dan praktikan untuk menampilkan statistik ringkas sesi/kehadiran.
 import { StyleSheet, Text, View } from "react-native";
 import { radius, warna } from "../../theme";
 
 type KartuStatistikProps = { angka: number | string; label: string };
 
+// Merender kartu statistik tunggal yang mudah dibaca pembaca layar dengan label gabungan angka dan keterangan.
 export function KartuStatistik({ angka, label }: KartuStatistikProps) {
   return (
     <View accessible accessibilityLabel={`${angka} ${label}`} style={styles.kartu}>

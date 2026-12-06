@@ -1,3 +1,7 @@
+// src/hooks/useLokasiPerangkat.ts
+// Peran: Hook pemantauan lokasi GPS perangkat secara real-time beserta status layanan dan izin lokasi (`expo-location`).
+// Alur: Dipakai layar presensi praktikan (`src/app/(praktikan)/sesi/[id].tsx`) dan layar peta/lab;
+// menghasilkan koordinat & akurasi untuk dicek radiusnya oleh `src/lib/geo.ts` dan dikirim ke `src/lib/presensi.ts`.
 import * as Location from "expo-location";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Koordinat } from "../types";
@@ -21,6 +25,7 @@ const kosong = (): DataLokasi => ({
   status: "memuat",
 });
 
+/** Mengonversi objek koordinat `expo-location` ke bentuk `Koordinat` kontrak aplikasi. */
 function ubahKoordinat(coords: Location.LocationObjectCoords): Koordinat {
   return {
     latitude: coords.latitude,
@@ -29,15 +34,18 @@ function ubahKoordinat(coords: Location.LocationObjectCoords): Koordinat {
   };
 }
 
+/** Hook untuk meminta izin GPS, mengambil posisi awal, lalu memantau pergerakan lokasi saat `aktif === true`. */
 export function useLokasiPerangkat(aktif = true) {
   const [data, setData] = useState<DataLokasi>(() => kosong());
   const [percobaan, setPercobaan] = useState(0);
   const berhentiRef = useRef<(() => void) | null>(null);
 
+  // Memicu pemeriksaan ulang layanan lokasi, izin foreground, dan pengambilan posisi GPS terbaru
   const muatUlang = useCallback(() => {
     setPercobaan((nilai) => nilai + 1);
   }, []);
 
+  // Jalankan alur cek GPS -> minta izin -> ambil posisi awal -> `watchPositionAsync`, lalu bersihkan saat unmount/nonaktif
   useEffect(() => {
     berhentiRef.current?.();
     berhentiRef.current = null;

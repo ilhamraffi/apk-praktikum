@@ -1,5 +1,10 @@
-// src/app/praktikan/[sesiId].tsx
-// SRS-02 & SRS-09 praktikan: detail sesi terpisah dari halaman presensi lokasi.
+/**
+ * Layar Detail Sesi Praktikan (`/praktikan/[sesiId]`, SRS-02 & SRS-09): menampilkan detail
+ * jadwal sesi yang diikuti, status kehadiran real-time, serta tautan ke halaman presensi lokasi
+ * (`/praktikan/presensi/[sessionId]`), pengajuan izin (`/praktikan/izin?sesiId=...`), dan riwayat
+ * (`/praktikan/riwayat`). Membaca Firestore `classes`, `sessions`, dan `attendance` via
+ * `useJadwalPraktikan` & `usePresensiPraktikan`, serta kembali ke `/praktikan` atau `/`.
+ */
 import { Link, Redirect, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,13 +19,16 @@ import { radius, warna } from "../../theme";
 import type { Sesi } from "../../types";
 import { sesiSudahSelesai } from "../../utils/waktuSesi";
 
+// Komponen utama layar detail satu sesi praktikum milik praktikan
 export default function DetailSesiPraktikanScreen() {
+  // Membaca parameter dinamis sesiId dari URL rute
   const { sesiId } = useLocalSearchParams<{ sesiId?: string | string[] }>();
   const id = typeof sesiId === "string" ? sesiId.trim() : undefined;
   const { user, role, loading: loadingAuth } = useAuth();
   const uid = !loadingAuth && role === "PRAKTIKAN" && id && id !== "index"
     ? user?.uid
     : undefined;
+  // Memuat seluruh sesi dari kelas praktikan agar tidak membaca dokumen sesi di luar kelasnya
   const { sesi: daftarSesi, mapKelas, loading, error, dariCache, cobaLagi } = useJadwalPraktikan(uid);
   // /praktikan/index adalah beranda praktikan.
   // Pertahankan kompatibilitas tanpa mengubah file milik anggota lain.
@@ -48,6 +56,7 @@ export default function DetailSesiPraktikanScreen() {
                   : "Identitas akun belum lengkap. Silakan masuk ulang."}
             </Text>
           </View>
+          {/* Mengarahkan kembali ke halaman masuk (/) bila peran tidak sesuai */}
           <Link href="/" replace asChild>
             <TouchableOpacity style={styles.backButton} accessibilityRole="link">
               <Text style={styles.backText}>{user ? "Kembali" : "Ke halaman masuk"}</Text>
@@ -67,6 +76,7 @@ export default function DetailSesiPraktikanScreen() {
     <SafeAreaView style={styles.page} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
+          {/* Tombol kembali menuju beranda jadwal praktikan (/praktikan) */}
           <Link href="/praktikan" replace asChild>
             <TouchableOpacity style={styles.backCircle} accessibilityRole="link" accessibilityLabel="Kembali ke jadwal">
               <Text accessible={false} style={styles.backArrow}>‹</Text>
@@ -77,6 +87,7 @@ export default function DetailSesiPraktikanScreen() {
         {error ? (
           <View style={styles.feedback}>
             <ErrorBanner message={error} />
+            {/* Aksi memuat ulang jadwal sesi jika terjadi galat */}
             <TouchableOpacity onPress={cobaLagi} style={styles.secondaryButton} accessibilityRole="button">
               <Text style={styles.secondaryText}>Coba lagi</Text>
             </TouchableOpacity>
@@ -107,6 +118,7 @@ export default function DetailSesiPraktikanScreen() {
               <Text accessibilityRole="header" style={styles.sectionTitle}>Status & kehadiran</Text>
               <BagianStatusKehadiran key={`${uid}:${id}`} uid={user.uid} sesi={sesi} />
             </View>
+            {/* Tautan pengajuan izin untuk sesi ini (/praktikan/izin?sesiId=...) dan riwayat (/praktikan/riwayat) */}
             <View style={styles.linkGroup}>
               {sesiSudahSelesai(sesi) ? (
                 <Text style={styles.notice}>Sesi sudah selesai. Pengajuan izin tidak tersedia.</Text>
@@ -136,7 +148,9 @@ export default function DetailSesiPraktikanScreen() {
   );
 }
 
+// Subkomponen yang memeriksa catatan presensi praktikan pada sesi ini dan menampilkan tombol presensi
 function BagianStatusKehadiran({ uid, sesi }: { uid: string; sesi: Sesi }) {
+  // Langganan real-time catatan presensi pribadi untuk sesi ini
   const hasil = usePresensiPraktikan(uid, sesi.id ? [sesi.id] : []);
   const presensi = sesi.id ? hasil.catatan.get(sesi.id) : undefined;
   const sesiDibuka = sesi.status === "DIBUKA";
@@ -151,6 +165,7 @@ function BagianStatusKehadiran({ uid, sesi }: { uid: string; sesi: Sesi }) {
       {hasil.error ? (
         <>
           <ErrorBanner message={hasil.error} />
+          {/* Aksi memuat ulang status presensi bila gagal */}
           <TouchableOpacity onPress={hasil.cobaLagi} style={styles.secondaryButton} accessibilityRole="button">
             <Text style={styles.secondaryText}>Coba lagi</Text>
           </TouchableOpacity>
@@ -164,6 +179,7 @@ function BagianStatusKehadiran({ uid, sesi }: { uid: string; sesi: Sesi }) {
           <Text accessibilityLiveRegion="polite" style={styles.message}>
             {pesanStatus}
           </Text>
+          {/* Navigasi menuju halaman presensi lokasi GPS (/praktikan/presensi/[sessionId]) */}
           {sesi.id ? (
             <Link
               href={{ pathname: "/praktikan/presensi/[sessionId]", params: { sessionId: sesi.id } }}

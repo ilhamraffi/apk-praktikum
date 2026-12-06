@@ -1,3 +1,8 @@
+// src/components/asisten/izin/InformasiPengajuanIzin.tsx
+// Kumpulan komponen tampilan detail pengajuan izin bagi asisten: badge status,
+// identitas praktikan & sesi, serta alasan berikut ringkasan analisis AI.
+// Dipakai pada layar `app/asisten/izin/*`, membaca koleksi Firestore `users` dan
+// `sessions` via `useReferensiIzinAsisten`, dan merender `HasilAnalisisIzin.tsx`.
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useReferensiIzinAsisten } from "../../../hooks/useReferensiIzinAsisten";
 import type { PengajuanIzin, StatusIzin } from "../../../types";
@@ -5,10 +10,12 @@ import { LABEL_STATUS_IZIN, ringkasIdIzin, teksIzin } from "../../../utils/izinA
 import { HasilAnalisisIzin } from "../../izin/HasilAnalisisIzin";
 import { warna } from "../../../theme";
 
+// Menampilkan badge berwarna sesuai status pengajuan izin (pending/approved/rejected).
 export function StatusPengajuanIzin({ status }: { status: StatusIzin }) {
   return <View style={[styles.badge, styles[status]]}><Text style={styles.badgeText}>{LABEL_STATUS_IZIN[status]}</Text></View>;
 }
 
+// Memuat dan menampilkan identitas praktikan (koleksi `users`) serta sesi (koleksi `sessions`).
 export function IdentitasPengajuanIzin({ asistenUid, pengajuan }: { asistenUid: string; pengajuan: PengajuanIzin }) {
   const profil = useReferensiIzinAsisten(asistenUid, "users", pengajuan.uid);
   const sesi = useReferensiIzinAsisten(asistenUid, "sessions", pengajuan.sessionId);
@@ -22,6 +29,7 @@ export function IdentitasPengajuanIzin({ asistenUid, pengajuan }: { asistenUid: 
       {profil.error || sesi.error ? (
         <View>
           <Text accessibilityRole="alert" style={styles.warning}>Informasi praktikan/sesi belum dapat dimuat. {profil.error ?? sesi.error}</Text>
+          {/* Memuat ulang data referensi profil praktikan dan sesi dari Firestore */}
           <TouchableOpacity accessibilityRole="button" style={styles.retry} onPress={() => { profil.cobaLagi(); sesi.cobaLagi(); }}>
             <Text style={styles.link}>Coba lagi informasi</Text>
           </TouchableOpacity>
@@ -33,6 +41,7 @@ export function IdentitasPengajuanIzin({ asistenUid, pengajuan }: { asistenUid: 
   );
 }
 
+// Menampilkan teks alasan ketidakhadiran praktikan beserta kartu HasilAnalisisIzin.
 export function AlasanPengajuanIzin({ pengajuan, ringkas = false }: { pengajuan: PengajuanIzin; ringkas?: boolean }) {
   return (
     <View style={styles.section}>

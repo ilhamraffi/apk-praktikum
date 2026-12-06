@@ -1,8 +1,9 @@
 // backend/api/midtrans/webhook.ts
-// POST /api/midtrans/webhook
-// Menerima HTTP callback/webhook dari Midtrans Sandbox, memverifikasi signature SHA-512,
-// memperbarui status `payments` & `fines` secara atomik (tanpa mengubah status kehadiran),
-// serta mengirim push notification hasil pembayaran (SRS-22, SRS-23).
+// Peran: Endpoint serverless Vercel `POST /api/midtrans/webhook` sebagai HTTP notification callback Midtrans Sandbox.
+// Alur terhubung: Dipanggil oleh server Midtrans setelah status pembayaran berubah; memverifikasi signature SHA-512
+// lewat `backend/lib/midtrans.ts`, memperbarui dokumen Firestore `payments/{orderId}` & `fines/{fineId}` secara atomik
+// (tanpa mengubah status `attendance`), membatalkan transaksi `pending` duplikat, lalu mengirim push notification FCM
+// ke praktikan dengan route tujuan `/praktikan/pembayaran` (SRS-22, SRS-23).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { FieldValue } from "firebase-admin/firestore";
 import { ambilDb, kirimNotifikasiKeUids } from "../../lib/firebaseAdmin";
@@ -15,6 +16,7 @@ import {
   type PayloadWebhookMidtrans,
 } from "../../lib/midtrans";
 
+// Menormalkan body request webhook (baik string JSON maupun objek hasil parsing Vercel) menjadi PayloadWebhookMidtrans.
 function parseBodyWebhook(body: unknown): PayloadWebhookMidtrans {
   if (typeof body === "string") {
     try {
@@ -32,13 +34,16 @@ function parseBodyWebhook(body: unknown): PayloadWebhookMidtrans {
   return {};
 }
 
+// Handler utama `POST /api/midtrans/webhook`: validasi signature -> transaksi Firestore -> bersihkan pending lama -> kirim FCM.
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  // Tangani preflight CORS dan tolak selain POST.
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method tidak diizinkan." });
   }
 
   try {
+    // 1. Parse payload dan verifikasi signature SHA-512 terhadap daftar kunci rahasia Midtrans.
     const payload = parseBodyWebhook(req.body);
     const daftarKunciSignature = ambilDaftarKunciSignatureMidtrans();
 
@@ -75,6 +80,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const db = ambilDb();
     const paymentRef = db.doc(`payments/${orderId}`);
 
+    // 2. Jalankan transaksi Firestore atomik untuk mencocokkan nominal serta memperbarui `payments/{orderId}` dan `fines/{fineId}`.
     const hasil = await db.runTransaction(async (tx) => {
       const paymentSnap = await tx.get(paymentRef);
       if (!paymentSnap.exists) {
@@ -171,6 +177,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
+    // 3. Kirim push notification FCM ke praktikan (mengarah ke `/praktikan/pembayaran`) saat status berubah ke lunas/gagal.
     const perluKirimNotif =
       Boolean(hasil.uid) &&
       hasil.statusBerubah &&

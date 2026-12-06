@@ -1,15 +1,18 @@
 // src/components/shared/PeringatanPerangkat.tsx
-// Komponen bersama SRS-15 untuk menampilkan peringatan izin/kondisi lokasi
-// dan notifikasi disertai tombol jalan keluar (Coba lagi / Buka pengaturan).
+// Kumpulan helper dan komponen banner peringatan bersama (SRS-15) untuk kendala izin notifikasi dan lokasi/GPS perangkat.
+// Dipakai oleh LayarProfil, layar Peta, dan layar lain yang membutuhkan izin perangkat; menyediakan aksi coba lagi,
+// minta izin ulang, serta membuka halaman pengaturan sistem perangkat lewat `Linking.openSettings()`.
 import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { StatusNotifikasiAkun } from "../../context/AuthContext";
 import type { StatusLokasi } from "../../hooks/useLokasiPerangkat";
 import { radius, warna } from "../../theme";
 
+// Membuka layar pengaturan sistem aplikasi pada perangkat agar pengguna dapat mengaktifkan izin secara manual.
 export function bukaPengaturanPerangkat() {
   void Linking.openSettings().catch(() => {});
 }
 
+// Banner peringatan saat izin notifikasi ditolak atau pendaftaran push token gagal, lengkap dengan tombol pemulihan.
 export function PeringatanNotifikasi({
   status,
   pesanError,
@@ -42,6 +45,7 @@ export function PeringatanNotifikasi({
       </View>
       <Text style={styles.title}>{judul}</Text>
       <Text style={styles.description}>{deskripsi}</Text>
+      {/* Tombol pemulihan notifikasi: mencoba daftar ulang lewat `onCobaLagi` atau membuka pengaturan perangkat */}
       <View style={styles.actions}>
         <TouchableOpacity
           accessibilityRole="button"
@@ -62,6 +66,7 @@ export function PeringatanNotifikasi({
   );
 }
 
+// Banner status dan peringatan lokasi/GPS pada layar peta dengan opsi minta izin, muat ulang GPS, atau buka pengaturan.
 export function PeringatanLokasiPeta({
   status,
   timeout = false,
@@ -126,6 +131,7 @@ export function PeringatanLokasiPeta({
       </View>
       <Text style={styles.title}>{info.judul}</Text>
       <Text style={styles.description}>{info.deskripsi}</Text>
+      {/* Tombol aksi pemulihan lokasi (minta izin / coba lagi GPS) dan opsional buka pengaturan perangkat */}
       <View style={styles.actions}>
         <TouchableOpacity
           accessibilityRole="button"

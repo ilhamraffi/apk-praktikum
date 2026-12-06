@@ -1,6 +1,7 @@
 // src/hooks/useTagihanPraktikan.ts
-// SRS-22 & SRS-23 — listener real-time Firestore untuk tagihan denda (`fines`)
-// dan riwayat pembayaran (`payments`) milik praktikan yang sedang masuk.
+// Peran: Hook real-time untuk memantau daftar tagihan denda keterlambatan dan riwayat transaksi pembayaran praktikan (SRS-22 & SRS-23).
+// Alur: Dipakai layar denda & pembayaran praktikan (`src/app/(praktikan)/denda/*`); mendengarkan koleksi Firestore
+// `fines` dan `payments` berdasarkan `uid` pengguna lalu mengurutkan serta mengelompokkannya per tagihan.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, query, where } from "@react-native-firebase/firestore";
 import { pesanError } from "../lib/errors";
@@ -26,6 +27,7 @@ function dataKosong(loading = false): DataTagihanPraktikan {
   };
 }
 
+/** Memastikan nilai status pembayaran selalu berupa union valid (`pending`/`success`/`failed`). */
 function normalisasiStatus(nilai: unknown): StatusPembayaran {
   if (nilai === "success" || nilai === "failed" || nilai === "pending") {
     return nilai;
@@ -33,6 +35,7 @@ function normalisasiStatus(nilai: unknown): StatusPembayaran {
   return "pending";
 }
 
+/** Mengubah dokumen mentah Firestore `fines/{id}` menjadi objek `TagihanDenda` yang aman dirender. */
 function normalisasiTagihan(id: string, raw: Record<string, unknown>): TagihanDenda {
   return {
     id,
@@ -61,6 +64,7 @@ function normalisasiTagihan(id: string, raw: Record<string, unknown>): TagihanDe
   };
 }
 
+/** Mengubah dokumen mentah Firestore `payments/{id}` menjadi objek `TransaksiPembayaran` yang aman dirender. */
 function normalisasiPembayaran(
   id: string,
   raw: Record<string, unknown>,
@@ -134,6 +138,7 @@ export function langgananTagihanPraktikan(
   };
 
   try {
+    // Listener 1: pantau dokumen tagihan denda praktikan pada koleksi Firestore `fines`
     const unsubFines = onSnapshot(
       query(collection(db, "fines"), where("uid", "==", uidBersih)),
       { includeMetadataChanges: true },
@@ -155,6 +160,7 @@ export function langgananTagihanPraktikan(
 
     if (!aktif) return berhenti;
 
+    // Listener 2: pantau riwayat transaksi Midtrans praktikan pada koleksi Firestore `payments`
     const unsubPayments = onSnapshot(
       query(collection(db, "payments"), where("uid", "==", uidBersih)),
       { includeMetadataChanges: true },
@@ -180,6 +186,7 @@ export function langgananTagihanPraktikan(
   return berhenti;
 }
 
+/** Hook React gabungan tagihan `fines` dan riwayat `payments` praktikan beserta indeks lookup cepat dan aksi `cobaLagi`. */
 export function useTagihanPraktikan(uid: string | undefined) {
   const [percobaan, setPercobaan] = useState(0);
   const key = `${uid ?? ""}|${percobaan}`;
@@ -188,6 +195,7 @@ export function useTagihanPraktikan(uid: string | undefined) {
     data: dataKosong(Boolean(uid?.trim())),
   }));
 
+  // Mulai ulang langganan `fines` dan `payments` saat `uid` atau `percobaan` berubah
   useEffect(
     () =>
       langgananTagihanPraktikan(uid, (data) => {
@@ -197,8 +205,10 @@ export function useTagihanPraktikan(uid: string | undefined) {
   );
 
   const data = state.key === key ? state.data : dataKosong(Boolean(uid?.trim()));
+  // Memicu langganan ulang listener Firestore saat terjadi kegagalan baca
   const cobaLagi = useCallback(() => setPercobaan((n) => n + 1), []);
 
+  // Peta `fineId -> TagihanDenda` untuk lookup cepat di layar detail/daftar denda
   const mapTagihan = useMemo(() => {
     const map = new Map<string, TagihanDenda>();
     for (const item of data.tagihan) {
@@ -207,6 +217,7 @@ export function useTagihanPraktikan(uid: string | undefined) {
     return map;
   }, [data.tagihan]);
 
+  // Mengelompokkan daftar transaksi `payments` berdasarkan `fineId` untuk menampilkan riwayat pembayaran per tagihan
   const mapPembayaranPerTagihan = useMemo(() => {
     const map = new Map<string, TransaksiPembayaran[]>();
     for (const item of data.pembayaran) {

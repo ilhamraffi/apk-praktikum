@@ -1,7 +1,8 @@
 // src/components/asisten/FormLab.tsx
-// Form tambah/ubah laboratorium (SRS-11). Koordinat bisa diisi manual atau
-// diambil dari lokasi perangkat saat ini. Dipasang secara kondisional oleh
-// layar induk sehingga state terinisialisasi dari `awal`.
+// Modal form tambah/ubah data laboratorium (nama, gedung, koordinat GPS, radius,
+// grace period, dan denda keterlambatan). Dipanggil dari layar manajemen lab
+// (app/asisten/lab.tsx), memakai expo-location untuk deteksi GPS perangkat,
+// dan mengirim payload ke callback `onSimpan` (koleksi Firestore `labs`).
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -39,6 +40,7 @@ type StatusLokasiForm =
   | "layanan_mati"
   | "tidak_tersedia";
 
+// Mengonversi input teks angka (mendukung koma/titik desimal) menjadi number valid.
 function parseAngka(teks: string): number | null {
   const bersih = teks.trim().replace(",", ".");
   if (!bersih || !/^-?\d+(\.\d+)?$/.test(bersih)) return null;
@@ -46,11 +48,13 @@ function parseAngka(teks: string): number | null {
   return Number.isFinite(angka) ? angka : null;
 }
 
+// Memformat angka menjadi string input dengan pemisah desimal koma.
 function teksAngka(nilai: number | null | undefined): string {
   if (nilai == null || !Number.isFinite(nilai)) return "";
   return String(nilai).replace(".", ",");
 }
 
+// Komponen modal bottom-sheet untuk membuat atau mengedit data laboratorium.
 export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
   const [nama, setNama] = useState(awal?.nama ?? "");
   const [gedung, setGedung] = useState(awal?.gedung ?? "");
@@ -68,6 +72,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
   const [error, setError] = useState("");
   const [statusLokasi, setStatusLokasi] = useState<StatusLokasiForm>("idle");
 
+  // Meminta izin GPS lalu mengisi otomatis field latitude & longitude dari lokasi perangkat.
   const gunakanLokasi = async () => {
     setError("");
     setStatusLokasi("memuat");
@@ -93,6 +98,8 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
     }
   };
 
+  // Memvalidasi seluruh field laboratorium (termasuk rentang koordinat, radius, grace period, denda)
+  // lalu meneruskannya ke callback onSimpan dan menutup modal jika berhasil.
   const submit = async () => {
     setError("");
 
@@ -267,6 +274,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
               </View>
             </View>
 
+            {/* Aksi ambil koordinat GPS perangkat untuk mengisi latitude & longitude */}
             <TouchableOpacity
               accessibilityRole="button"
               disabled={memproses || statusLokasi === "memuat"}
@@ -285,6 +293,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
               <View style={styles.lokasiStatus}>
                 <Text style={styles.lokasiStatusText}>{teksStatusLokasi}</Text>
                 {statusLokasi === "izin_ditolak" ? (
+                  /* Mengarahkan pengguna ke halaman pengaturan izin aplikasi di sistem OS */
                   <TouchableOpacity
                     accessibilityRole="button"
                     onPress={() => void Linking.openSettings().catch(() => {})}
@@ -310,6 +319,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
+            {/* Tombol simpan meneruskan input tervalidasi ke callback onSimpan */}
             <Pressable
               accessibilityRole="button"
               onPress={submit}
@@ -320,6 +330,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
                 {memproses ? "Menyimpan..." : "Simpan"}
               </Text>
             </Pressable>
+            {/* Tombol batal menutup modal form laboratorium */}
             <Pressable
               accessibilityRole="button"
               onPress={onBatal}

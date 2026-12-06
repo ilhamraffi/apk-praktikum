@@ -1,12 +1,13 @@
 // src/lib/errors.ts
-// Pemetaan kode error Firebase -> pesan yang jelas bagi pengguna.
-// Dipakai bersama oleh semua layar (scaffold PM).
+// Peran: Penerjemah kode error Firebase Auth, Firestore, dan error umum menjadi pesan bahasa Indonesia yang ramah pengguna.
+// Alur: Dipakai secara luas di seluruh hook (`src/hooks/*`), `AuthContext`, dan layar UI saat menampilkan pesan gagal/alert.
 
 interface FirebaseLikeError {
   code?: string;
   message?: string;
 }
 
+/** Mengubah objek error apa pun (termasuk error native Firebase berkode `[auth/...]`/`[firestore/...]`) menjadi pesan teks Indonesia. */
 export function pesanError(error: unknown): string {
   if (!error) return "Terjadi kesalahan yang tidak diketahui.";
 

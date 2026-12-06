@@ -1,5 +1,8 @@
 // src/utils/ringkasanSesi.ts
-// Fungsi murni untuk beranda: sapaan sesuai jam, tanggal lengkap, dan ringkasan sesi.
+// Peran: Fungsi murni untuk beranda dan daftar sesi: sapaan sesuai jam, format tanggal lengkap,
+// perhitungan ringkasan sesi (hari ini/dibuka/total), dan penyaringan sesi per rentang waktu.
+// Alur terhubung: Dipakai oleh layar beranda & daftar jadwal (`src/app/praktikan/index.tsx`,
+// `src/app/asisten/index.tsx`, `src/app/aslab/index.tsx`, dll.) bersama helper `src/utils/waktuSesi.ts`.
 import type { Sesi } from "../types";
 import { keDate } from "./waktuSesi";
 
@@ -28,6 +31,7 @@ export function namaDepan(nama: string | undefined | null): string {
   return (nama ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
+// Mengecek apakah dua objek Date berada pada hari kalender yang sama (tahun, bulan, tanggal).
 function sama(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear()
     && a.getMonth() === b.getMonth()

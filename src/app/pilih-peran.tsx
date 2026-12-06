@@ -1,4 +1,9 @@
-// src/app/pilih-peran.tsx
+/*
+ * Layar pemilihan ruang peran aktif (`/pilih-peran`), dibuka otomatis setelah login/register
+ * oleh RouteGuard (`src/app/_layout.tsx`) atau secara manual dari menu Profil.
+ * Memverifikasi hak akses akun kampus pada AuthContext, menyimpan peran aktif via `pilihPeran`,
+ * lalu menavigasi ke ruang `/aslab`, `/asisten`, atau `/praktikan`.
+ */
 import { router } from "expo-router";
 import type { Href } from "expo-router";
 import { useState } from "react";
@@ -9,6 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import { radius, warna } from "../theme";
 import type { Role } from "../types";
 
+// Layar pemilih ruang peran (Aslab, Asisten, atau Praktikan) sesuai hak akses akun.
 export default function PilihPeranScreen() {
   const { user, role, loading, pilihPeran } = useAuth();
   const bisaAsisten = user?.role === "ASISTEN";
@@ -20,6 +26,7 @@ export default function PilihPeranScreen() {
 
   if (loading) return <Loading label="Memuat peran..." />;
 
+  // Kembali ke layar sebelumnya, atau arahkan ke beranda peran aktif jika tidak ada riwayat navigasi.
   const kembali = () => {
     if (router.canGoBack()) {
       router.back();
@@ -28,6 +35,7 @@ export default function PilihPeranScreen() {
     }
   };
 
+  // Memilih kartu peran jika akun memiliki hak akses, atau menampilkan pesan peringatan akses.
   const pilihKartu = (target: Role) => {
     setPesan("");
     if (target === "ASLAB" && !bisaAslab) {
@@ -41,6 +49,7 @@ export default function PilihPeranScreen() {
     setPilihan(target);
   };
 
+  // Menyimpan peran terpilih di AuthContext lalu mengganti rute ke /aslab, /asisten, atau /praktikan.
   const lanjut = () => {
     if (pilihan === "ASLAB" && !bisaAslab) {
       setPesan("Akun kampus Anda tidak memiliki akses Aslab.");
@@ -75,6 +84,7 @@ export default function PilihPeranScreen() {
         </Text>
 
         <View style={styles.cardList}>
+          {/* Kartu pilihan peran Aslab (hanya aktif jika akun memiliki akses ASLAB) */}
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ selected: pilihan === "ASLAB", disabled: !bisaAslab }}
@@ -100,6 +110,7 @@ export default function PilihPeranScreen() {
             </Text>
           </Pressable>
 
+          {/* Kartu pilihan peran Asisten (hanya aktif jika akun memiliki akses ASISTEN) */}
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ selected: pilihan === "ASISTEN", disabled: !bisaAsisten }}
@@ -125,6 +136,7 @@ export default function PilihPeranScreen() {
             </Text>
           </Pressable>
 
+          {/* Kartu pilihan peran Praktikan (dapat dipilih untuk masuk ke ruang praktikan) */}
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ selected: pilihan === "PRAKTIKAN" }}
@@ -152,6 +164,7 @@ export default function PilihPeranScreen() {
 
         {pesan ? <Text style={styles.warning}>{pesan}</Text> : null}
 
+        {/* Tombol konfirmasi peran: memanggil lanjut() untuk masuk ke dashboard peran terpilih */}
         <Pressable
           accessibilityRole="button"
           onPress={lanjut}

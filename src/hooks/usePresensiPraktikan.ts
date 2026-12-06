@@ -1,4 +1,7 @@
-// SRS-03/04 praktikan — milik Fauzan. Kontrak attendance mengikuti src/types.
+// src/hooks/usePresensiPraktikan.ts
+// Peran: Hook real-time riwayat presensi milik praktikan serta aksi pencatatan presensi berbasis GPS & kode sesi (SRS-03/04).
+// Alur: Dipakai layar jadwal & presensi praktikan (`src/app/(praktikan)/*`); membaca dokumen Firestore
+// `sessions/{id}/attendance/{uid}` dan mengirim presensi ke backend/Cloud Function melalui `catatPresensi` (`src/lib/presensi.ts`).
 import { useCallback, useEffect, useState } from "react";
 import { doc, onSnapshot } from "@react-native-firebase/firestore";
 import { db } from "../lib/firebase";
@@ -32,6 +35,7 @@ export async function catatPresensiPraktikan(input: InputPresensi): Promise<void
     throw new Error("Lokasi perangkat belum tersedia.");
   }
   const kodeBersih = kodePresensi?.trim().toUpperCase();
+  // Teruskan data presensi ke backend HTTPS (`/api/presensi/catat`) atau callable `catatPresensi` di `src/lib/presensi.ts`
   await catatPresensi(
     kodeBersih
       ? { sessionId: sesiId, catatan, koordinat, kodePresensi: kodeBersih }
@@ -103,6 +107,7 @@ export function langgananPresensiPraktikan(
   for (const id of ids) {
     if (!aktif) break;
     try {
+      // Pasang listener khusus ke dokumen kehadiran milik praktikan `sessions/{id}/attendance/{uid}`
       const unsubscribe = onSnapshot(
         doc(db, "sessions", id, "attendance", uid),
         { includeMetadataChanges: true },
@@ -127,17 +132,20 @@ export function langgananPresensiPraktikan(
   return berhenti;
 }
 
+/** Hook React yang merangkum status kehadiran praktikan pada daftar `sesiIds` secara real-time beserta `cobaLagi`. */
 export function usePresensiPraktikan(uid: string | undefined, sesiIds: readonly string[]) {
   const [percobaan, setPercobaan] = useState(0);
   const idsKey = JSON.stringify([...new Set(sesiIds)].sort());
   const key = JSON.stringify([uid ?? null, idsKey, percobaan]);
   const [state, setState] = useState(() => ({ key, data: dataKosong(Boolean(uid && sesiIds.length)) }));
 
+  // Berlangganan ulang listener dokumen attendance setiap kali `uid`, daftar sesi, atau `percobaan` berubah
   useEffect(() => langgananPresensiPraktikan(uid, JSON.parse(idsKey) as string[], (data) => {
     setState({ key, data });
   }), [uid, idsKey, key]);
 
   const data = state.key === key ? state.data : dataKosong(Boolean(uid && sesiIds.length));
+  // Memicu pemuatan ulang seluruh listener presensi praktikan
   const cobaLagi = useCallback(() => setPercobaan((nilai) => nilai + 1), []);
   return { ...data, cobaLagi };
 }

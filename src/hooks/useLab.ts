@@ -1,6 +1,7 @@
 // src/hooks/useLab.ts
-// Laboratorium (CRUD) — milik Ilham (SRS-11). Satu laboratorium dipakai banyak
-// sesi: koordinat & radius menjadi sumber kebenaran validasi lokasi presensi.
+// Peran: Hook real-time dan operasi CRUD laboratorium beserta koordinat GPS, radius, grace period, dan denda (SRS-11).
+// Alur: Dipakai layar pengelolaan lab Aslab (`src/app/(aslab)/*`) serta peta & form sesi Asisten (`src/app/(asisten)/*`);
+// membaca/menulis koleksi Firestore `labs` dan mengecek ketergantungan pada koleksi `sessions` sebelum penghapusan.
 import { useEffect, useMemo, useState } from "react";
 import {
   addDoc,
@@ -45,6 +46,7 @@ export function useDaftarLab() {
   const [error, setError] = useState<string | null>(null);
   const [dariCache, setDariCache] = useState(false);
 
+  // Dengarkan koleksi Firestore `labs` secara real-time terurut alfabetis berdasarkan nama lab
   useEffect(() => {
     const q = query(collection(db, "labs"), orderBy("nama", "asc"));
     const unsub = onSnapshot(
@@ -73,6 +75,7 @@ export function useDaftarLab() {
   return { lab, mapLab, loading, error, dariCache };
 }
 
+/** Menormalkan dan mengisi nilai bawaan input form laboratorium sebelum disimpan ke Firestore. */
 function sanitasiInput(input: InputLab) {
   return {
     nama: input.nama.trim(),
@@ -89,6 +92,7 @@ function sanitasiInput(input: InputLab) {
   };
 }
 
+/** Menambahkan dokumen laboratorium baru ke koleksi Firestore `labs` dan mengembalikan ID dokumennya. */
 export async function buatLab(input: InputLab): Promise<string> {
   const data = sanitasiInput(input);
   const ref = await addDoc(collection(db, "labs"), {
@@ -99,6 +103,7 @@ export async function buatLab(input: InputLab): Promise<string> {
   return ref.id;
 }
 
+/** Memperbarui data lokasi, radius, grace period, dan denda pada dokumen Firestore `labs/{id}`. */
 export async function perbaruiLab(id: string, input: InputLab): Promise<void> {
   const data = sanitasiInput(input);
   await updateDoc(doc(db, "labs", id), {

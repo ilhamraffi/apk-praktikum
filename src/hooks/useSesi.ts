@@ -1,5 +1,7 @@
 // src/hooks/useSesi.ts
-// Sesi/jadwal (CRUD) + buka/tutup sesi — milik Ilham (SRS-02, 03, 04).
+// Peran: Hook real-time dan seluruh aksi pengelolaan sesi praktikum (CRUD, seri mingguan, anti-bentrok lab, buka/tutup sesi, rotasi kode presensi) (SRS-02/03/04).
+// Alur: Dipakai layar jadwal, detail sesi, form sesi, dan peta lab (`src/app/(asisten)/*`, `src/app/(aslab)/*`);
+// membaca/menulis koleksi Firestore `sessions`, `classes`, `users`, subkoleksi `attendance`, serta mengirim push notification via `src/lib/notifikasi.ts`.
 import { useEffect, useMemo, useState } from "react";
 import {
   collection,
@@ -26,6 +28,7 @@ import {
 } from "../utils/waktuSesi";
 import { asistenPunyaAksesKelas } from "./useKelas";
 
+/** Mengecek kewenangan pengguna (asisten pemilik sesi, asprak pada kelas terkait, atau peran ASLAB) untuk mengelola sesi. */
 async function bolehKelolaSesi(
   uid: string | undefined,
   classId: string | null | undefined,
@@ -45,6 +48,7 @@ async function bolehKelolaSesi(
   return !sesiAsistenUid && !classId;
 }
 
+/** Menentukan apakah dua sesi berada di laboratorium yang sama (membandingkan `labId` terlebih dahulu, fallback ke nama `ruangan`). */
 export function sesiSamaLab(
   a: { labId?: string | null; ruangan?: string | null },
   b: { labId?: string | null; ruangan?: string | null },
@@ -59,6 +63,7 @@ export function sesiSamaLab(
   return Boolean(ruangA && ruangB && ruangA === ruangB);
 }
 
+/** Memeriksa apakah jadwal kandidat bentrok waktu di laboratorium yang sama terhadap daftar sesi aktif/terjadwal; mengembalikan pesan bentrok atau null. */
 export function cekJadwalLabBentrok(
   kandidatList: {
     mulai: Date;
@@ -115,6 +120,7 @@ export function useDaftarSesi(kelasId?: string, opsi?: { semua?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [dariCache, setDariCache] = useState(false);
 
+  // Dengarkan koleksi `classes` untuk mengetahui kelas mana saja yang menjadi tanggung jawab asisten yang sedang login
   useEffect(() => {
     if (semua || !uidAktif) return;
     const unsubKelas = onSnapshot(
@@ -134,6 +140,7 @@ export function useDaftarSesi(kelasId?: string, opsi?: { semua?: boolean }) {
     return unsubKelas;
   }, [semua, uidAktif]);
 
+  // Dengarkan koleksi `sessions` secara real-time (opsional difilter per `kelasId`) lalu urutkan berdasarkan waktu
   useEffect(() => {
     const q = kelasId
       ? query(collection(db, "sessions"), where("classId", "==", kelasId))
@@ -230,6 +237,7 @@ export function useSesiDetail(sesiId?: string) {
     setState({ id: sesiId, sesi: null, kelas: null, loaded: false, error: null });
   }
 
+  // Dengarkan dokumen utama `sessions/{sesiId}` secara real-time
   useEffect(() => {
     if (!sesiId) return;
     return onSnapshot(
@@ -246,6 +254,7 @@ export function useSesiDetail(sesiId?: string) {
     );
   }, [sesiId]);
 
+  // Setelah `classId` sesi diketahui, dengarkan dokumen `classes/{classId}` untuk mendapatkan total peserta & metadata kelas
   useEffect(() => {
     const classId = state.sesi?.classId;
     if (!classId || classId.includes("/")) return;
@@ -353,6 +362,7 @@ export async function buatSesi(
   return ids;
 }
 
+/** Memperbarui detail satu sesi di Firestore `sessions/{id}` dengan validasi izin & anti-bentrok lab, lalu memicu notifikasi bila jadwal berubah. */
 export async function perbaruiSesi(
   id: string,
   input: Partial<InputSesi>,
@@ -410,6 +420,7 @@ export async function perbaruiSesi(
     (input.labId !== undefined && input.labId !== sesiSekarang.labId) ||
     (input.ruangan !== undefined && input.ruangan.trim() !== sesiSekarang.ruangan);
 
+  // Kirim notifikasi perubahan jadwal ke praktikan secara best-effort lewat `/api/notifikasi/kirim`
   if (jadwalBerubah) {
     void kirimNotifikasiKegiatan({ jenis: "jadwal_berubah", sessionId: id });
   }
@@ -472,6 +483,7 @@ export async function cariSesiAktifDiLabSama(
   return hasil;
 }
 
+/** Membuka sesi presensi di Firestore `sessions/{id}`, membuat kode presensi acak 6 karakter, opsional menutup sesi lain di lab sama, dan mengirim notifikasi ke praktikan. */
 export async function bukaSesi(
   id: string,
   opsi?: { paksaTutupSesiLain?: boolean },
@@ -528,6 +540,7 @@ export async function bukaSesi(
     // Fallback aman apabila Firestore Security Rules di server menolak field tambahan
     await updateDoc(sesiRef, { status: "DIBUKA" });
   }
+  // Beri tahu praktikan melalui backend push notification `/api/notifikasi/kirim` bahwa sesi telah dibuka
   void kirimNotifikasiKegiatan({ jenis: "sesi_dibuka", sessionId: id });
   return kodeBaru;
 }
@@ -586,6 +599,7 @@ export async function rotasiKodePresensiJikaKedaluwarsa(
   return true;
 }
 
+/** Menutup sesi praktikum di Firestore `sessions/{id}` serta mengosongkan kode presensi dan batas auto-close. */
 export async function tutupSesi(id: string): Promise<void> {
   const uid = auth.currentUser?.uid;
   const sesiRef = doc(db, "sessions", id);

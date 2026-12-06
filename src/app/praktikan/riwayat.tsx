@@ -1,4 +1,10 @@
-// SRS-04 praktikan — riwayat pribadi pada sesi kelas yang masih dapat diakses.
+/**
+ * Layar tab Riwayat Presensi Praktikan (`/praktikan/riwayat`, SRS-04): menampilkan statistik
+ * kehadiran pribadi (jumlah & persentase hadir) beserta daftar sesi yang sudah memiliki catatan presensi.
+ * Membaca koleksi Firestore `classes`, `sessions`, dan `attendance` lewat `useJadwalPraktikan`
+ * dan `usePresensiPraktikan`, serta menavigasi kembali ke `/praktikan`, ke detail sesi
+ * (`/praktikan/[sesiId]`), atau ke `/` jika belum masuk sebagai praktikan.
+ */
 import { Link } from "expo-router";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,8 +15,10 @@ import { useJadwalPraktikan } from "../../hooks/useJadwalPraktikan";
 import { usePresensiPraktikan } from "../../hooks/usePresensiPraktikan";
 import { warna } from "../../theme";
 
+// Komponen utama layar riwayat kehadiran pribadi praktikan
 export default function RiwayatPraktikanScreen() {
   const { user, role, loading: loadingAuth } = useAuth();
+  // Hanya memuat jadwal & catatan presensi jika peran terverifikasi sebagai PRAKTIKAN
   const uid = !loadingAuth && role === "PRAKTIKAN" ? user?.uid : undefined;
   const jadwal = useJadwalPraktikan(uid);
   const ids = !jadwal.loading && !jadwal.error ? jadwal.sesi.flatMap((sesi) => sesi.id ? [sesi.id] : []) : [];
@@ -22,6 +30,7 @@ export default function RiwayatPraktikanScreen() {
       <SafeAreaView style={styles.page} edges={["top"]}>
         <View style={styles.content}>
           <Empty title={!user ? "Belum masuk" : "Akses tidak tersedia"} description="Riwayat ini hanya tersedia untuk akun praktikan yang sudah masuk dengan profil lengkap." />
+          {/* Aksi kembali ke halaman masuk/gerbang utama (/) */}
           <Link href="/" replace asChild>
             <TouchableOpacity style={styles.button} accessibilityRole="link"><Text style={styles.buttonText}>{user ? "Kembali" : "Ke halaman masuk"}</Text></TouchableOpacity>
           </Link>
@@ -30,6 +39,7 @@ export default function RiwayatPraktikanScreen() {
     );
   }
 
+  // Menggabungkan data sesi dan catatan presensi milik praktikan serta menghitung persentase kehadiran
   const error = jadwal.error ?? hasil.error;
   const loading = jadwal.loading || hasil.loading;
   const riwayat = jadwal.sesi.flatMap((sesi) => {
@@ -49,6 +59,7 @@ export default function RiwayatPraktikanScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.topBar}>
+              {/* Tombol kembali menuju beranda jadwal praktikan (/praktikan) */}
               <Link href="/praktikan" replace asChild>
                 <TouchableOpacity style={styles.backCircle} accessibilityRole="link" accessibilityLabel="Kembali ke jadwal">
                   <Text accessible={false} style={styles.backArrow}>‹</Text>
@@ -79,6 +90,7 @@ export default function RiwayatPraktikanScreen() {
               <Text style={styles.sessionTitle}>{item.sesi.namaPraktikum}</Text>
               <Text style={styles.subtitle}>{kelas ? `${kelas.nama} (${kelas.kode})` : "Kelas tidak tersedia"} · {item.sesi.modul}</Text>
               <RingkasanPresensi presensi={item.presensi} tertunda={hasil.tertunda.has(item.id)} />
+              {/* Navigasi ke detail sesi praktikan (/praktikan/[sesiId]) */}
               <Link href={{ pathname: "/praktikan/[sesiId]", params: { sesiId: item.id } }} asChild>
                 <TouchableOpacity style={styles.detailButton} accessibilityRole="link">
                   <Text style={styles.buttonText}>Lihat sesi</Text>
@@ -90,6 +102,7 @@ export default function RiwayatPraktikanScreen() {
         ListEmptyComponent={error ? (
           <View style={styles.feedback}>
             <ErrorBanner message={error} />
+            {/* Aksi memuat ulang jadwal dan catatan presensi saat terjadi galat */}
             <TouchableOpacity onPress={() => { jadwal.cobaLagi(); hasil.cobaLagi(); }} style={styles.button} accessibilityRole="button">
               <Text style={styles.buttonText}>Coba lagi</Text>
             </TouchableOpacity>

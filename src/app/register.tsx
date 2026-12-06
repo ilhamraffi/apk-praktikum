@@ -1,4 +1,9 @@
-// src/app/register.tsx
+/*
+ * Layar pendaftaran akun praktikan baru (`/register`).
+ * Memvalidasi nama, NIM, email, dan kata sandi lalu memanggil `signUp` dari AuthContext
+ * (membuat akun Firebase Auth dan menyimpan dokumen profil ke Firestore `users` dengan role PRAKTIKAN).
+ * Setelah berhasil, RouteGuard di `src/app/_layout.tsx` mengarahkan ke `/pilih-peran`; tautan bawah kembali ke `/login`.
+ */
 import { Link } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -14,6 +19,7 @@ const logoBrand = require("../../assets/images/brand-logo.png");
 
 const SANDI_MINIMAL = 6;
 
+// Layar formulir registrasi akun praktikan baru.
 export default function RegisterScreen() {
   const { signUp, loading } = useAuth();
   const [nama, setNama] = useState("");
@@ -29,6 +35,7 @@ export default function RegisterScreen() {
   const errorEmail = dicoba ? errEmail(email) : "";
   const errorSandi = dicoba ? errSandi(password, SANDI_MINIMAL) : "";
 
+  // Memvalidasi seluruh kolom lalu mendaftarkan akun baru sebagai PRAKTIKAN via AuthContext.signUp.
   const handleDaftar = async () => {
     setDicoba(true);
     setErrorMessage("");
@@ -121,6 +128,7 @@ export default function RegisterScreen() {
 
           {errorMessage ? <Text style={styles.errorBox}>{errorMessage}</Text> : null}
 
+          {/* Tombol kirim pendaftaran: memicu handleDaftar untuk membuat akun baru */}
           <Pressable
             accessibilityRole="button"
             onPress={handleDaftar}
@@ -131,6 +139,7 @@ export default function RegisterScreen() {
           </Pressable>
         </View>
 
+        {/* Tautan navigasi kembali ke halaman masuk (/login) */}
         <Link href="/login" style={styles.link}>
           Sudah punya akun? Masuk
         </Link>

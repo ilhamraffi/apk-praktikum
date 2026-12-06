@@ -1,3 +1,9 @@
+/**
+ * Layar detail sesi praktikum Asisten (`/asisten/[sesiId]`): menampilkan informasi sesi,
+ * kontrol pembukaan & penutupan presensi (QR/status), rekap kehadiran praktikan real-time,
+ * serta aksi ubah dan hapus sesi. Dipanggil dari `KartuJadwal` (`/asisten`) atau `/asisten/kelas`,
+ * membaca/menulis koleksi Firestore `sessions`, `classes`, `labs`, `attendance`, dan kembali ke `/asisten`.
+ */
 import { Link, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
@@ -28,10 +34,13 @@ import {
 import { pesanError } from "../../lib/errors";
 import { warna } from "../../theme";
 
+// Komponen utama layar detail & manajemen satu sesi praktikum asisten
 export default function DetailSesiAsistenScreen() {
+  // Membaca parameter dinamis sesiId dari URL rute
   const { sesiId } = useLocalSearchParams<{ sesiId?: string | string[] }>();
   const id = typeof sesiId === "string" ? sesiId.trim() : undefined;
 
+  // Guard peran asisten serta langganan real-time detail sesi, presensi, kelas, dan lab
   const { loading: loadingAuth, boleh } = useWajibAsisten();
   const { sesi, kelas, totalPraktikan, loading } = useSesiDetail(id);
   const { catatan, loading: loadingPresensi, error: errorPresensi } =
@@ -60,6 +69,7 @@ export default function DetailSesiAsistenScreen() {
           <Text style={styles.deniedText}>
             Halaman ini hanya untuk asisten.
           </Text>
+          {/* Aksi kembali ke halaman masuk (/) bila pengguna tidak berhak */}
           <Link href="/" asChild>
             <TouchableOpacity style={styles.deniedBtn}>
               <Text style={styles.deniedBtnText}>Ke halaman masuk</Text>
@@ -73,6 +83,7 @@ export default function DetailSesiAsistenScreen() {
   const kelasLabel = kelas ? `${kelas.nama} (${kelas.kode})` : undefined;
   const modul = sesi?.modul?.trim();
 
+  // Menghapus sesi aktif dari Firestore lalu mengganti rute kembali ke beranda asisten (/asisten)
   const konfirmasiHapus = async () => {
     if (!sesi?.id) return;
     setMemprosesHapus(true);
@@ -93,6 +104,7 @@ export default function DetailSesiAsistenScreen() {
     <SafeAreaView style={styles.page} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
+          {/* Tombol kembali menuju beranda jadwal asisten (/asisten) */}
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Kembali ke jadwal praktikum"
@@ -132,6 +144,7 @@ export default function DetailSesiAsistenScreen() {
                 <InformasiSesi sesi={sesi} kelasLabel={kelasLabel} />
               </View>
 
+              {/* Aksi membuka modal edit sesi atau dialog konfirmasi hapus sesi */}
               <View style={styles.actionRow}>
                 <TouchableOpacity
                   style={styles.editBtn}
@@ -148,10 +161,13 @@ export default function DetailSesiAsistenScreen() {
               </View>
             </View>
 
+            {/* Kontrol pembukaan sesi presensi (mengubah status ke DIBUKA & menampilkan QR/PIN) */}
             <PembukaanSesi key={`pembukaan-${sesi.id}`} sesi={sesi} />
+            {/* Kontrol penutupan sesi saat presensi sedang aktif (mengubah status ke DITUTUP) */}
             {sesi.status === "DIBUKA" ? (
               <PenutupanSesi key={`penutupan-${sesi.id}`} sesi={sesi} />
             ) : null}
+            {/* Daftar rekap presensi praktikan secara real-time untuk sesi ini */}
             <RekapPresensi
               catatan={catatan}
               totalPraktikan={totalPraktikan}
@@ -174,6 +190,7 @@ export default function DetailSesiAsistenScreen() {
         )}
       </ScrollView>
 
+      {/* Modal edit detail sesi yang menyimpan perubahan via perbaruiSesi */}
       {formTerbuka && sesi ? (
         <FormSesi
           key={sesi.id}
@@ -185,6 +202,7 @@ export default function DetailSesiAsistenScreen() {
         />
       ) : null}
 
+      {/* Dialog konfirmasi sebelum menghapus sesi */}
       <KonfirmasiHapus
         visible={hapusTerbuka}
         judul="Hapus sesi?"

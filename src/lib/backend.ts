@@ -1,16 +1,19 @@
 // src/lib/backend.ts
-// Helper komunikasi aman ke backend serverless Vercel memakai Firebase ID Token.
-// Secret key (Midtrans, Firebase Admin) tidak pernah ada di aplikasi React Native.
+// Peran: Klien HTTP aman untuk berkomunikasi dengan backend serverless Vercel memakai header Bearer Firebase ID Token.
+// Alur: Dipakai oleh `src/lib/presensi.ts`, `src/lib/pembayaran.ts`, dan `src/lib/notifikasi.ts` untuk memanggil
+// endpoint `/api/presensi/catat`, `/api/pembayaran/buat`, dan `/api/notifikasi/kirim` tanpa menyimpan secret key di aplikasi.
 import { auth } from "./firebase";
 
 const TIMEOUT_MS = 20_000;
 
+/** Membaca dan menormalkan URL dasar backend dari variabel lingkungan `EXPO_PUBLIC_BACKEND_URL`. */
 export function ambilUrlBackend(): string | null {
   const raw = process.env.EXPO_PUBLIC_BACKEND_URL?.trim();
   if (!raw) return null;
   return raw.replace(/\/+$/, "");
 }
 
+/** Mengirim request HTTP POST JSON terautentikasi (Firebase ID Token + timeout 20 detik) ke endpoint backend Vercel `jalur`. */
 export async function panggilBackend<T>(
   jalur: string,
   payload: Record<string, unknown>,
@@ -27,11 +30,13 @@ export async function panggilBackend<T>(
     throw new Error("Silakan masuk terlebih dahulu.");
   }
 
+  // Ambil Firebase ID Token pengguna aktif agar backend dapat memverifikasi identitas & peran pemanggil
   const idToken = await user.getIdToken();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
+    // Kirim request POST ke `${baseUrl}${jalur}` dengan body JSON dan header Authorization Bearer
     const response = await fetch(`${baseUrl}${jalur}`, {
       method: "POST",
       headers: {

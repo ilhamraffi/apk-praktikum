@@ -1,5 +1,10 @@
-// src/app/asisten/index.tsx
-// Beranda asisten: sapaan, ringkasan sesi, dan jadwal. Kelas, izin, dan profil ada di navbar.
+/**
+ * Layar Beranda ruang Asisten (`/asisten`): menampilkan sapaan, statistik ringkas sesi,
+ * status notifikasi perangkat, filter jadwal praktikum, dan modal pembuatan sesi baru.
+ * Membaca data Firestore (`sessions`, `classes`, `labs`) via `useDaftarSesi`, `useDaftarKelas`,
+ * `useDaftarLab`, menulis sesi baru via `buatSesi`, serta menavigasi ke `/asisten/[sesiId]`
+ * lewat `KartuJadwal` atau ke `/` jika akses ditolak.
+ */
 import { Link } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -33,6 +38,7 @@ import {
   type FilterWaktu,
 } from "../../utils/ringkasanSesi";
 
+// Komponen utama layar beranda jadwal praktikum asisten
 export default function JadwalAsistenScreen() {
   const {
     user,
@@ -40,6 +46,7 @@ export default function JadwalAsistenScreen() {
     errorNotifikasi,
     aktifkanUlangNotifikasi,
   } = useAuth();
+  // Memastikan pengguna yang masuk berhak mengakses ruang asisten
   const { loading: loadingAuth, boleh } = useWajibAsisten();
   const { sesi, loading, error } = useDaftarSesi();
   const { mapKelas } = useDaftarKelas();
@@ -47,6 +54,7 @@ export default function JadwalAsistenScreen() {
   const [formTerbuka, setFormTerbuka] = useState(false);
   const [filterWaktu, setFilterWaktu] = useState<FilterWaktu>("minggu");
 
+  // Menyaring sesi berdasarkan rentang waktu aktif sambil memprioritaskan sesi berstatus DIBUKA di paling atas
   const sekarang = useMemo(() => new Date(), []);
   const sesiTampil = useMemo(() => {
     const hasil = filterSesiBerdasarkanWaktu(sesi, filterWaktu, sekarang);
@@ -72,6 +80,7 @@ export default function JadwalAsistenScreen() {
           <Text style={styles.deniedText}>
             Halaman ini hanya untuk asisten. Silakan masuk sebagai asisten.
           </Text>
+          {/* Aksi kembali ke halaman login utama (/) bagi pengguna non-asisten */}
           <Link href="/" asChild>
             <TouchableOpacity style={styles.deniedBtn}>
               <Text style={styles.deniedBtnText}>Ke halaman masuk</Text>
@@ -82,10 +91,12 @@ export default function JadwalAsistenScreen() {
     );
   }
 
+  // Helper untuk memformat nama dan kode kelas dari mapKelas berdasarkan classId
   const labelKelas = (classId: string) => {
     const k = mapKelas.get(classId);
     return k ? `${k.nama} (${k.kode})` : undefined;
   };
+  // Menghitung ringkasan angka sesi (hari ini, sedang dibuka, total)
   const ringkas = ringkasSesi(sesi, sekarang);
 
   return (
@@ -94,6 +105,7 @@ export default function JadwalAsistenScreen() {
         data={sesiTampil}
         keyExtractor={(item, index) => item.id || `sesi-${index}`}
         renderItem={({ item }) => (
+          /* KartuJadwal akan menavigasi ke detail sesi (/asisten/[sesiId]) saat ditekan */
           <KartuJadwal sesi={item} kelasLabel={labelKelas(item.classId)} />
         )}
         contentContainerStyle={styles.content}
@@ -108,6 +120,7 @@ export default function JadwalAsistenScreen() {
               <KartuStatistik angka={ringkas.total} label="Total sesi" />
             </View>
 
+            {/* Peringatan izin push notification dengan aksi aktivasi ulang */}
             {statusNotifikasi ? (
               <PeringatanNotifikasi
                 status={statusNotifikasi}
@@ -120,6 +133,7 @@ export default function JadwalAsistenScreen() {
               <Text accessibilityRole="header" style={styles.seksiJudul}>
                 Jadwal praktikum
               </Text>
+              {/* Membuka modal FormSesi untuk menambahkan sesi praktikum baru */}
               <TouchableOpacity
                 accessibilityRole="button"
                 activeOpacity={0.85}
@@ -130,6 +144,7 @@ export default function JadwalAsistenScreen() {
               </TouchableOpacity>
             </View>
 
+            {/* Filter rentang waktu daftar jadwal (mis. minggu ini, bulan ini, semua) */}
             <DropdownFilterWaktu nilai={filterWaktu} onUbah={setFilterWaktu} />
 
             {error ? <ErrorBanner message={error} /> : null}
@@ -155,6 +170,7 @@ export default function JadwalAsistenScreen() {
         }
       />
 
+      {/* Modal tambah sesi baru yang menyimpan dokumen ke koleksi sessions via buatSesi */}
       {formTerbuka ? (
         <FormSesi
           daftarKelas={Array.from(mapKelas.values())}

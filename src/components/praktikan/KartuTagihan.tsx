@@ -1,5 +1,7 @@
 // src/components/praktikan/KartuTagihan.tsx
-// Komponen kartu tagihan denda (SRS-22) dan riwayat pembayaran (SRS-23) untuk praktikan.
+// Kumpulan komponen UI untuk lencana status pembayaran, kartu tagihan denda (SRS-22), dan kartu riwayat pembayaran (SRS-23) praktikan.
+// Dipakai pada layar daftar denda & riwayat pembayaran praktikan; tombol rincian/lihat tagihan menavigasi ke `/praktikan/denda/[fineId]`,
+// sedangkan tombol bayar memanggil callback `onBayar` dari layar pemanggil untuk memulai alur pembayaran Midtrans.
 import { router, type Href } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { formatRupiah } from "../../lib/denda";
@@ -15,6 +17,7 @@ import {
   type NadaStatusPembayaran,
 } from "../../utils/pembayaranPraktikan";
 
+// Helper pemetaan warna latar dan teks lencana berdasarkan nada status pembayaran.
 function gayaBadge(nada: NadaStatusPembayaran) {
   if (nada === "sukses") {
     return { latar: warna.suksesLatar, teks: warna.suksesTeks };
@@ -25,6 +28,7 @@ function gayaBadge(nada: NadaStatusPembayaran) {
   return { latar: warna.peringatanLatar, teks: warna.peringatanTeks };
 }
 
+// Komponen lencana ringkas untuk menampilkan status tagihan denda atau transaksi pembayaran.
 export function LencanaStatusPembayaran({
   status,
   jenis = "tagihan",
@@ -50,6 +54,7 @@ interface KartuTagihanDendaProps {
   nonaktif?: boolean;
 }
 
+// Kartu ringkasan satu tagihan denda dengan nominal, detail keterlambatan, tautan rincian, dan tombol aksi bayar.
 export function KartuTagihanDenda({
   tagihan,
   onBayar,
@@ -98,6 +103,7 @@ export function KartuTagihanDenda({
       </View>
 
       <View style={styles.actions}>
+        {/* Tombol Rincian: menavigasi ke layar detail tagihan `/praktikan/denda/${tagihan.id}` */}
         {punyaId ? (
           <TouchableOpacity
             accessibilityRole="link"
@@ -109,6 +115,7 @@ export function KartuTagihanDenda({
           </TouchableOpacity>
         ) : null}
 
+        {/* Tombol aksi pembayaran: memicu callback `onBayar(tagihan)` untuk membuat/melanjutkan transaksi */}
         {info.bisaBayar && onBayar ? (
           <TouchableOpacity
             accessibilityRole="button"
@@ -142,6 +149,7 @@ interface KartuRiwayatPembayaranProps {
   tampilTautanTagihan?: boolean;
 }
 
+// Kartu satu riwayat transaksi pembayaran praktikan dengan informasi order ID, waktu, metode, status, dan tautan tagihan terkait.
 export function KartuRiwayatPembayaran({
   transaksi,
   tanggalTagihan,
@@ -197,6 +205,7 @@ export function KartuRiwayatPembayaran({
         </View>
       </View>
 
+      {/* Tautan Lihat tagihan: menavigasi ke layar detail tagihan `/praktikan/denda/${transaksi.fineId}` */}
       {tampilTautanTagihan && transaksi.fineId ? (
         <View style={styles.actions}>
           <TouchableOpacity

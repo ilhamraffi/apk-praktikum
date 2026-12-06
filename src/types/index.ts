@@ -1,6 +1,8 @@
 // src/types/index.ts
-// Kontrak data bersama (dibekukan di Fase 0). Satu-satunya sumber tipe & nama
-// koleksi Firestore. Jangan mengubah tanpa lewat PM.
+// Peran: Kontrak tipe TypeScript bersama (dibekukan di Fase 0) untuk seluruh entitas domain HadirLab.
+// Alur terhubung: Diimpor oleh layar (`src/app/**`), hook (`src/hooks/**`), service (`src/services/**`),
+// dan utilitas (`src/utils/**`) sebagai satu-satunya rujukan struktur dokumen koleksi Firestore.
+// Jangan mengubah tanpa lewat PM.
 //
 // Skema Firestore (lihat README §7):
 //   users/{uid}                           -> ProfilUser
@@ -16,13 +18,20 @@ import type { Timestamp } from "@react-native-firebase/firestore";
 
 /** ASLAB = Asisten Lab (role baru Sprint 4), ASISTEN = Asprak, PRAKTIKAN = Praktikan. */
 export type Role = "ASLAB" | "ASISTEN" | "PRAKTIKAN";
+/** Status siklus hidup sesi praktikum pada `sessions/{sessionId}`. */
 export type SessionStatus = "BELUM_DIBUKA" | "DIBUKA" | "DITUTUP";
+/** Status kehadiran praktikan yang tercatat di `sessions/{sessionId}/attendance/{uid}`. */
 export type StatusKehadiran = "Hadir" | "Izin";
+/** Status persetujuan pengajuan izin pada koleksi `permissions/{izinId}`. */
 export type StatusIzin = "pending" | "approved" | "rejected";
+/** Klasifikasi ketepatan waktu presensi hasil evaluasi server (`backend/api/presensi/catat.ts`). */
 export type StatusKetepatan = "TEPAT_WAKTU" | "TERLAMBAT";
+/** Status transaksi Midtrans dan tagihan denda pada `fines/{fineId}` & `payments/{orderId}`. */
 export type StatusPembayaran = "pending" | "success" | "failed";
+/** Jenis entitas yang didukung fitur impor massal Aslab. */
 export type JenisBulkInsert = "lab" | "praktikan" | "asprak";
 
+/** Koordinat geografis GPS perangkat atau titik pusat laboratorium beserta akurasinya (meter). */
 export interface Koordinat {
   latitude: number;
   longitude: number;

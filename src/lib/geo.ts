@@ -1,11 +1,17 @@
+// src/lib/geo.ts
+// Peran: Utilitas geofencing sisi client menggunakan rumus Haversine untuk menghitung jarak dan mengecek radius laboratorium.
+// Alur: Dipakai layar presensi praktikan (`src/app/(praktikan)/sesi/[id].tsx`) bersama `useLokasiPerangkat` dan `useLabSesi`
+// sebagai indikator posisi sebelum mengirim presensi ke backend (validasi otoritatif tetap dilakukan di backend).
 import type { Koordinat, Lab } from "../types";
 
 const RADIUS_BUMI_METER = 6_371_000;
 
+/** Memastikan nilai numerik terdefinisi (bukan NaN/Infinity) dan berada dalam rentang `[minimum, maksimum]`. */
 function angkaTerbatas(nilai: number, minimum: number, maksimum: number): boolean {
   return Number.isFinite(nilai) && nilai >= minimum && nilai <= maksimum;
 }
 
+/** Memvalidasi rentang latitude, longitude, dan akurasi meter sebelum perhitungan jarak GPS. */
 function validasiKoordinat(koordinat: Koordinat): void {
   if (
     !angkaTerbatas(koordinat.latitude, -90, 90) ||
@@ -21,6 +27,7 @@ function validasiKoordinat(koordinat: Koordinat): void {
   }
 }
 
+/** Memvalidasi koordinat pusat serta batas radius laboratorium (1–250 meter). */
 function validasiLab(lab: Lab): void {
   validasiKoordinat(lab);
   if (!angkaTerbatas(lab.radiusMeter, 1, 250)) {
@@ -50,6 +57,7 @@ export function hitungJarakMeter(
   return Math.round(RADIUS_BUMI_METER * sudut * 100) / 100;
 }
 
+/** Mengecek apakah posisi GPS perangkat memiliki akurasi memadai dan berada dalam `lab.radiusMeter`. */
 export function cekDalamRadius(
   koordinat: Koordinat,
   lab: Lab,

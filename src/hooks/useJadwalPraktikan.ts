@@ -1,4 +1,7 @@
-// SRS-02 praktikan — milik Fauzan. Tidak mengubah hook CRUD milik Ilham.
+// src/hooks/useJadwalPraktikan.ts
+// Peran: Hook real-time untuk membaca daftar kelas dan seluruh sesi praktikum milik praktikan (SRS-02).
+// Alur: Dipakai layar jadwal, presensi, dan izin praktikan (`src/app/(praktikan)/*`); mendengarkan koleksi
+// Firestore `classes` (berdasarkan `pesertaUids`) lalu membuka listener `sessions` per kelas secara dinamis.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   collection,
@@ -44,6 +47,7 @@ export function langgananJadwalPraktikan(
   let berhentiKelas = () => {};
   const langganan = new Map<string, LanggananKelas>();
 
+  // Menghentikan seluruh listener kelas & sesi dan menandai sesi langganan tidak aktif
   const berhenti = () => {
     aktif = false;
     berhentiKelas();
@@ -52,6 +56,7 @@ export function langgananJadwalPraktikan(
     langganan.clear();
   };
 
+  // Menggabungkan hasil sesi dari semua kelas terlangganan, mengurutkan waktu sesi, lalu mengirim ke pemanggil
   const kirim = () => {
     if (!aktif) return;
     const daftar = [...langganan.values()];
@@ -74,6 +79,7 @@ export function langgananJadwalPraktikan(
   };
 
   try {
+    // Listener utama: pantau kelas di koleksi `classes` yang mencantumkan `uid` praktikan dalam `pesertaUids`
     berhentiKelas = onSnapshot(
       query(collection(db, "classes"), where("pesertaUids", "array-contains", uid)),
       { includeMetadataChanges: true },
@@ -145,6 +151,7 @@ export function useJadwalPraktikan(uid?: string) {
     data: jadwalKosong(Boolean(uid)),
   }));
 
+  // Mulai langganan real-time kelas & sesi praktikan dan perbarui state saat ada perubahan data
   useEffect(() => langgananJadwalPraktikan(uid, (data) => {
     setState({ uid, percobaan, data });
   }), [uid, percobaan]);
@@ -154,10 +161,12 @@ export function useJadwalPraktikan(uid?: string) {
   const data = state.uid === uid && state.percobaan === percobaan
     ? state.data
     : jadwalKosong(Boolean(uid));
+  // Peta `classId -> Kelas` untuk pencarian cepat metadata kelas di layar praktikan
   const mapKelas = useMemo(
     () => new Map(data.kelas.map((item) => [item.id, item])),
     [data.kelas],
   );
+  // Memicu pemasangan ulang seluruh listener kelas & sesi saat pengguna menekan coba lagi
   const cobaLagi = useCallback(() => setPercobaan((nilai) => nilai + 1), []);
 
   return { ...data, mapKelas, cobaLagi };

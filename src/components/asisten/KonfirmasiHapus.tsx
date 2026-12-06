@@ -1,3 +1,7 @@
+// src/components/asisten/KonfirmasiHapus.tsx
+// Dialog modal konfirmasi generik untuk aksi penghapusan data (kelas, lab, sesi).
+// Dipakai oleh KelolaKelasAslab.tsx, KelolaSesiAslab.tsx, dan layar manajemen
+// laboratorium/asisten, lalu meneruskan keputusan ke `onBatal` / `onKonfirmasi`.
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { warna } from "../../theme";
@@ -11,6 +15,7 @@ type KonfirmasiHapusProps = {
   onKonfirmasi: () => void;
 };
 
+// Komponen dialog konfirmasi hapus yang menonaktifkan tombol selama proses berjalan.
 export function KonfirmasiHapus({
   visible,
   judul,
@@ -38,6 +43,7 @@ export function KonfirmasiHapus({
             </Text>
             <Text style={styles.description}>{pesan}</Text>
             <View style={styles.actions}>
+              {/* Membatalkan penghapusan dan menutup dialog */}
               <Pressable
                 accessibilityRole="button"
                 disabled={memproses}
@@ -50,6 +56,7 @@ export function KonfirmasiHapus({
               >
                 <Text style={styles.cancelText}>Batal</Text>
               </Pressable>
+              {/* Menjalankan aksi hapus lewat callback onKonfirmasi pada komponen induk */}
               <Pressable
                 accessibilityRole="button"
                 disabled={memproses}

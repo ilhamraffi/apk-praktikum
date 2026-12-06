@@ -1,6 +1,9 @@
-// src/app/asisten/lab.tsx
-// Kelola laboratorium (SRS-11): daftar, tambah, ubah, dan hapus laboratorium
-// beserta koordinat & radius presensinya. Hanya untuk asisten.
+/**
+ * Layar manajemen Laboratorium (`/asisten/lab`, khusus peran ASLAB): menampilkan daftar lab
+ * serta mendukung tambah, ubah, dan hapus koordinat GPS & radius presensi.
+ * Membaca/menulis koleksi Firestore `labs` via `useDaftarLab`, `buatLab`, `perbaruiLab`, `hapusLab`,
+ * dan menavigasi kembali ke `/aslab` atau ke `/` bila akses ditolak.
+ */
 import { Link } from "expo-router";
 import { useState } from "react";
 import {
@@ -29,17 +32,20 @@ import { pesanError } from "../../lib/errors";
 import type { Lab } from "../../types";
 import { warna } from "../../theme";
 
+// Memformat nilai latitude/longitude hingga 5 angka di belakang koma
 function formatKoordinat(nilai: number | null | undefined): string {
   if (nilai == null || !Number.isFinite(nilai)) return "-";
   return nilai.toFixed(5);
 }
 
+// Memformat angka radius presensi dalam satuan meter dengan koma lokal
 function formatRadius(nilai: number | null | undefined): string {
   if (nilai == null || !Number.isFinite(nilai)) return "-";
   const bulat = Math.round(nilai * 10) / 10;
   return `${Number.isInteger(bulat) ? String(bulat) : bulat.toFixed(1).replace(".", ",")} m`;
 }
 
+// Komponen utama layar kelola laboratorium (akses dibatasi untuk peran ASLAB)
 export default function KelolaLabScreen() {
   const insets = useSafeAreaInsets();
   const { loading: loadingAuth, role } = useAuth();
@@ -67,6 +73,7 @@ export default function KelolaLabScreen() {
           <Text style={styles.deniedText}>
             Halaman ini hanya untuk Aslab.
           </Text>
+          {/* Mengarahkan pengguna non-ASLAB kembali ke halaman masuk (/) */}
           <Link href="/" asChild>
             <TouchableOpacity style={styles.deniedBtn}>
               <Text style={styles.deniedBtnText}>Ke halaman masuk</Text>
@@ -77,6 +84,7 @@ export default function KelolaLabScreen() {
     );
   }
 
+  // Menghapus dokumen laboratorium terpilih dari Firestore lewat hapusLab
   const konfirmasiHapus = async () => {
     if (!labDihapus?.id) return;
     setMemprosesHapus(true);
@@ -118,6 +126,7 @@ export default function KelolaLabScreen() {
                 </Text>
               </View>
             </View>
+            {/* Aksi ubah (buka FormLab dengan data awal) dan hapus lab */}
             <View style={styles.cardActions}>
               <TouchableOpacity
                 style={styles.editBtn}
@@ -142,6 +151,7 @@ export default function KelolaLabScreen() {
         )}
         ListHeaderComponent={
           <View style={styles.header}>
+            {/* Tombol kembali menuju beranda Aslab (/aslab) */}
             <View style={styles.brandRow}>
               <Link href="/aslab" replace asChild>
                 <TouchableOpacity accessibilityRole="link" style={styles.backLink}>
@@ -161,6 +171,7 @@ export default function KelolaLabScreen() {
             <Text style={styles.subtitle}>
               Atur nama, lokasi, dan radius presensi tiap laboratorium.
             </Text>
+            {/* Membuka modal FormLab untuk menambah laboratorium baru */}
             <TouchableOpacity
               style={styles.primaryBtn}
               onPress={() => {
@@ -186,6 +197,7 @@ export default function KelolaLabScreen() {
         }
       />
 
+      {/* Modal formulir tambah/ubah laboratorium yang memanggil buatLab atau perbaruiLab */}
       {formTerbuka ? (
         <FormLab
           key={editLab?.id ?? "baru"}
@@ -197,6 +209,7 @@ export default function KelolaLabScreen() {
         />
       ) : null}
 
+      {/* Dialog konfirmasi sebelum menghapus laboratorium */}
       <KonfirmasiHapus
         visible={Boolean(labDihapus)}
         judul="Hapus laboratorium?"

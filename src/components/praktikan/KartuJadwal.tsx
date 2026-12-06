@@ -1,4 +1,7 @@
 // src/components/praktikan/KartuJadwal.tsx
+// Komponen kartu jadwal untuk menampilkan ringkasan satu sesi praktikum pada sisi praktikan.
+// Dipakai di beranda/daftar jadwal praktikan; mengetuk kartu mengarah ke detail sesi `/praktikan/[sesiId]`,
+// sedangkan tombol aksi mengarah ke `/praktikan/presensi/[sessionId]` saat sesi berstatus DIBUKA atau ke detail sesi jika belum/sudah tutup.
 // NOTE: adaptasi minimal agar kompatibel dengan tipe Sprint 2. Pemfilteran
 // jadwal per kelas praktikan menjadi tanggung jawab Fauzan.
 import { useRouter } from "expo-router";
@@ -8,6 +11,7 @@ import { InformasiSesi } from "../asisten/InformasiSesi";
 import { StatusSesi } from "../asisten/StatusSesi";
 import { radius, warna } from "../../theme";
 
+// Menampilkan informasi sesi, status sesi, serta pintasan navigasi ke detail atau halaman isi presensi.
 export function KartuJadwalPraktikan({
   sesi,
   kelasLabel,
@@ -16,11 +20,13 @@ export function KartuJadwalPraktikan({
   kelasLabel?: string;
 }) {
   const router = useRouter();
+  // Navigasi ke layar detail sesi praktikan (`/praktikan/[sesiId]`).
   const bukaDetail = () => {
     const id = sesi.id?.trim();
     if (!id) return;
     router.navigate({ pathname: "/praktikan/[sesiId]", params: { sesiId: id } });
   };
+  // Navigasi ke layar isi presensi praktikan (`/praktikan/presensi/[sessionId]`) ketika sesi sedang dibuka.
   const bukaPresensi = () => {
     const id = sesi.id?.trim();
     if (!id) return;
@@ -50,6 +56,7 @@ export function KartuJadwalPraktikan({
         <Text style={styles.module}>{sesi.modul}</Text>
       </View>
       <InformasiSesi sesi={sesi} kelasLabel={kelasLabel} />
+      {/* Tombol utama kartu: mengarah ke layar presensi jika sesi DIBUKA, selain itu ke layar detail sesi */}
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={

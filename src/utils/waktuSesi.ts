@@ -1,5 +1,8 @@
 // src/utils/waktuSesi.ts
-// Helper waktu sesi: parsing input form, format tampilan, dan tanggal berulang.
+// Peran: Helper waktu sesi murni JavaScript (parsing/mask input form tanggal & jam, konversi Timestamp
+// Firestore, pembuatan jadwal berulang, format tampilan waktu sesi, dan pengurutan jadwal pintar).
+// Alur terhubung: Dipakai oleh layar pembuatan/edit sesi asisten (`src/app/asisten/**`), layar jadwal
+// praktikan/aslab, serta utilitas `src/utils/ringkasanSesi.ts` & `src/utils/aktivitasLab.ts`.
 // Murni JavaScript (tanpa paket native), jadi tidak perlu build ulang APK.
 import type { Sesi } from "../types";
 
@@ -91,9 +94,11 @@ export function tambahMenitKeJam(teksJam: string, menit: number): string | null 
   return `${dua(jam)}:${dua(m)}`;
 }
 
+/** Memformat objek Date menjadi string input tanggal "DD-MM-YYYY". */
 export const formatTanggalInput = (d: Date) =>
   `${dua(d.getDate())}-${dua(d.getMonth() + 1)}-${d.getFullYear()}`;
 
+/** Memformat objek Date menjadi string input jam "HH:MM" (24 jam). */
 export const formatJamInput = (d: Date) =>
   `${dua(d.getHours())}:${dua(d.getMinutes())}`;
 

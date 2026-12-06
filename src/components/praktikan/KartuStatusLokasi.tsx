@@ -1,5 +1,7 @@
 // src/components/praktikan/KartuStatusLokasi.tsx
-// Menampilkan hasil pemeriksaan radius laboratorium & jalan keluar kondisi lokasi (SRS-10, SRS-15).
+// Komponen kartu status pemeriksaan radius lokasi laboratorium, jarak perangkat, akurasi GPS, dan tombol aksi pemulihan (SRS-10, SRS-15).
+// Dipanggil dari layar presensi praktikan (`/praktikan/presensi/[sessionId]`) dengan hasil evaluasi lokasi
+// serta meneruskan aksi pengguna ke callback `onMintaIzin`, `onMuatUlangLokasi`, `onBukaPengaturan`, dan `onCobaLagiData`.
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { Lab } from "../../types";
 import {
@@ -17,6 +19,7 @@ type Props = {
   onCobaLagiData: () => void;
 };
 
+// Pemetaan warna latar dan teks lencana berdasarkan nada hasil evaluasi lokasi.
 const GAYA_NADA = {
   sukses: { latar: warna.suksesLatar, teks: warna.suksesTeks },
   peringatan: { latar: warna.peringatanLatar, teks: warna.peringatanTeks },
@@ -24,6 +27,7 @@ const GAYA_NADA = {
   netral: { latar: warna.permukaanLembut, teks: warna.teksRedup },
 } as const;
 
+// Merender status validasi GPS terhadap koordinat lab beserta tombol pemulihan sesuai kode `aksiLokasi`.
 export function KartuStatusLokasi({
   evaluasi,
   lab,
@@ -95,6 +99,7 @@ export function KartuStatusLokasi({
         </View>
       ) : null}
 
+      {/* Tombol pemulihan saat izin lokasi ditolak: meminta ulang izin atau membuka pengaturan sistem perangkat */}
       {evaluasi.aksiLokasi === "minta_izin_dan_pengaturan" ? (
         <View style={styles.actionRow}>
           <TouchableOpacity
@@ -114,6 +119,7 @@ export function KartuStatusLokasi({
         </View>
       ) : null}
 
+      {/* Tombol pemulihan saat layanan GPS nonaktif: buka pengaturan lokasi perangkat atau muat ulang koordinat */}
       {evaluasi.aksiLokasi === "pengaturan_dan_coba_lagi" ? (
         <View style={styles.actionRow}>
           <TouchableOpacity
@@ -133,6 +139,7 @@ export function KartuStatusLokasi({
         </View>
       ) : null}
 
+      {/* Tombol segarkan koordinat GPS perangkat untuk menghitung ulang jarak terhadap lab */}
       {evaluasi.aksiLokasi === "coba_lagi_lokasi" ? (
         <TouchableOpacity
           onPress={onMuatUlangLokasi}
@@ -145,6 +152,7 @@ export function KartuStatusLokasi({
         </TouchableOpacity>
       ) : null}
 
+      {/* Tombol muat ulang data laboratorium/sesi dari Firestore saat pengambilan data gagal */}
       {evaluasi.aksiLokasi === "coba_lagi_lab" ? (
         <TouchableOpacity
           onPress={onCobaLagiData}

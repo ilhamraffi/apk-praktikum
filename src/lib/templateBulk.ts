@@ -1,7 +1,7 @@
 // src/lib/templateBulk.ts
-// Kontrak PM Sprint 4 (SRS-18): generator template CSV unduhan dan parser baris
-// untuk 3 fitur bulk insert TERPISAH (lab per matkul, praktikan ke kelas, asprak ke kelas).
-// Hasil parse dirancang agar siap ditampilkan pada ScrollView interaktif (accept/deny/edit).
+// Peran: Generator template CSV unduhan, parser CSV toleran, validator baris, dan pencocok akun untuk 3 fitur bulk insert Aslab (SRS-18).
+// Alur: Dipakai layar bulk insert Aslab (`src/app/(aslab)/*`) untuk memproses impor laboratorium per matkul, praktikan ke kelas,
+// dan asprak ke kelas sebelum ditampilkan pada pratinjau interaktif (accept/deny/edit) dan disimpan ke Firestore.
 import type { JenisBulkInsert, ProfilUser } from "../types";
 import {
   GRACE_PERIOD_DEFAULT_MENIT,
@@ -81,6 +81,7 @@ const DEFINISI_TEMPLATE: Record<
   },
 };
 
+/** Membungkus nilai sel CSV dengan tanda kutip ganda bila mengandung koma, kutip, atau baris baru. */
 function escapeCsvCell(nilai: string): string {
   if (/[",\r\n]/.test(nilai)) {
     return `"${nilai.replace(/"/g, '""')}"`;
@@ -103,6 +104,7 @@ export function buatTemplateCsv(jenis: JenisBulkInsert): TemplateCsvInfo {
   };
 }
 
+/** Mendeteksi pemisah kolom CSV (`,` atau `;`) dari 25 baris awal agar kompatibel dengan ekspor Excel Indonesia maupun standar. */
 function deteksiPemisah(teks: string): "," | ";" {
   const contoh = teks.split(/\r?\n/).slice(0, 25).join("\n");
   let koma = 0;
@@ -116,6 +118,7 @@ function deteksiPemisah(teks: string): "," | ";" {
   return titikKoma > koma ? ";" : ",";
 }
 
+/** Memecah string CSV mentah menjadi matriks baris-kolom dengan mendukung sel berkutip, kutip ganda, dan CRLF/LF. */
 function pecahBarisCsv(teks: string, pemisah: "," | ";"): string[][] {
   const hasil: string[][] = [];
   let baris: string[] = [];
@@ -168,6 +171,7 @@ function pecahBarisCsv(teks: string, pemisah: "," | ";"): string[][] {
   return hasil.filter((row) => row.some((nilai) => nilai.length > 0));
 }
 
+/** Mengonversi teks angka (termasuk pemisah desimal koma) menjadi number valid atau null. */
 function parseAngka(teks: string): number | null {
   const bersih = teks.trim().replace(",", ".");
   if (!bersih || !/^-?\d+(\.\d+)?$/.test(bersih)) return null;
@@ -216,10 +220,12 @@ export function validasiBarisBulk(
   return masalah;
 }
 
+/** Menormalkan teks header kolom menjadi huruf kecil dengan spasi tunggal untuk pencocokan fleksibel. */
 function normalisasiHeader(sel: string): string {
   return sel.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+/** Mencari indeks kolom header yang cocok persis dengan salah satu kandidat nama kolom. */
 function cariIndeksHeaderKolom(
   headerNorm: readonly string[],
   kandidat: readonly string[],

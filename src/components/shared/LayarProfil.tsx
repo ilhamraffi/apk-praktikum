@@ -1,6 +1,7 @@
 // src/components/shared/LayarProfil.tsx
-// Tab Profil untuk kedua peran: identitas akun dan tombol Keluar.
-// Menggantikan bar identitas atas dan tombol Keluar melayang (TampilanBersama).
+// Layar tab Profil bersama untuk peran Aslab, Asisten, dan Praktikan guna menampilkan identitas akun serta aksi akun.
+// Membaca state akun, peran aktif, status notifikasi, dan `signOut` dari `AuthContext`; menyediakan navigasi ke `/peta` (praktikan)
+// dan `/pilih-peran` (ganti ruang kerja), serta pemulihan izin notifikasi lewat `PeringatanNotifikasi`.
 import { router } from "expo-router";
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +10,7 @@ import { pesanError } from "../../lib/errors";
 import { radius, warna } from "../../theme";
 import { PeringatanNotifikasi } from "./PeringatanPerangkat";
 
+// Komponen pembantu untuk menampilkan satu baris pasangan label dan nilai informasi akun.
 function Baris({ label, nilai }: { label: string; nilai: string }) {
   return (
     <View style={styles.baris}>
@@ -18,6 +20,7 @@ function Baris({ label, nilai }: { label: string; nilai: string }) {
   );
 }
 
+// Komponen utama layar Profil yang menampilkan avatar inisial, detail akun, status notifikasi, dan tombol navigasi/keluar.
 export function LayarProfil() {
   const {
     user,
@@ -39,6 +42,7 @@ export function LayarProfil() {
   const aktifRole = role ?? user.role;
   const inisial = user.nama?.trim().charAt(0).toUpperCase() || "?";
 
+  // Handler tombol Keluar: menampilkan dialog konfirmasi sebelum memanggil `signOut()` dari AuthContext.
   const konfirmasiKeluar = () => {
     Alert.alert("Keluar dari akun?", "Kamu perlu masuk lagi untuk memakai aplikasi.", [
       { text: "Batal", style: "cancel" },
@@ -76,6 +80,7 @@ export function LayarProfil() {
           <Baris label="Peran aktif" nilai={peran} />
         </View>
 
+        {/* Banner peringatan notifikasi saat izin ditolak atau token gagal terdaftar, dengan aksi aktivasi ulang */}
         {statusNotifikasi ? (
           <PeringatanNotifikasi
             status={statusNotifikasi}
@@ -84,6 +89,7 @@ export function LayarProfil() {
           />
         ) : null}
 
+        {/* Pintasan peta laboratorium khusus praktikan: menavigasi ke layar `/peta` */}
         {aktifRole === "PRAKTIKAN" ? (
           <TouchableOpacity
             accessibilityRole="button"
@@ -96,6 +102,7 @@ export function LayarProfil() {
           </TouchableOpacity>
         ) : null}
 
+        {/* Tombol ganti peran: menavigasi ke layar pemilih ruang kerja `/pilih-peran` */}
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Ganti peran ruang kerja"
@@ -106,6 +113,7 @@ export function LayarProfil() {
           <Text style={styles.gantiPeranTeks}>Pilih / Ganti peran</Text>
         </TouchableOpacity>
 
+        {/* Tombol keluar akun: memicu dialog konfirmasi `konfirmasiKeluar` untuk logout */}
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Keluar dari akun"

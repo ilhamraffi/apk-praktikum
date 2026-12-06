@@ -1,6 +1,8 @@
 // src/utils/pembayaranPraktikan.ts
-// Utilitas murni SRS-22 & SRS-23: format waktu, label status, metode pembayaran Midtrans,
-// pengurutan tagihan & riwayat pembayaran, serta ringkasan statistik praktikan.
+// Peran: Utilitas murni fitur denda & pembayaran praktikan (SRS-22 & SRS-23): parsing/format waktu,
+// pemetaan status & metode Midtrans, filter/pengurutan tagihan & riwayat, serta validasi URL Snap.
+// Alur terhubung: Dipakai oleh layar `src/app/praktikan/denda.tsx`, `src/app/praktikan/denda/[fineId].tsx`,
+// dan `src/app/praktikan/pembayaran.tsx` untuk menampilkan data koleksi Firestore `fines` & `payments`.
 import type { StatusPembayaran, TagihanDenda, TransaksiPembayaran } from "../types";
 
 const BULAN = [
@@ -72,6 +74,7 @@ export interface InfoStatusPembayaran {
   bisaBayar: boolean;
 }
 
+/** Memetakan status tagihan denda (`fines/{fineId}`) ke label UI, warna nada, dan izin tombol bayar. */
 export function infoStatusTagihan(status: StatusPembayaran): InfoStatusPembayaran {
   if (status === "success") {
     return {
@@ -97,6 +100,7 @@ export function infoStatusTagihan(status: StatusPembayaran): InfoStatusPembayara
   };
 }
 
+/** Memetakan status transaksi Midtrans (`payments/{orderId}`) ke label UI dan nada lencana. */
 export function infoStatusTransaksi(status: StatusPembayaran): InfoStatusPembayaran {
   if (status === "success") {
     return {
@@ -137,6 +141,7 @@ const LABEL_METODE: Record<string, string> = {
   kredivo: "Kredivo",
 };
 
+/** Mengubah kode `payment_type` dari Midtrans (mis. `bank_transfer`, `qris`) menjadi label ramah pengguna. */
 export function formatMetodePembayaran(metode: string | null | undefined): string {
   if (!metode || !metode.trim()) return "Belum dipilih";
   const kunci = metode.trim().toLowerCase();
@@ -149,6 +154,7 @@ export function formatMetodePembayaran(metode: string | null | undefined): strin
     .join(" ");
 }
 
+// Mengambil timestamp milidetik acuan pengurutan dokumen `TagihanDenda`.
 function waktuUrutTagihan(item: TagihanDenda): number {
   return (
     parseWaktuPembayaran(item.dibuatPada)?.getTime() ??
@@ -157,6 +163,7 @@ function waktuUrutTagihan(item: TagihanDenda): number {
   );
 }
 
+// Mengambil timestamp milidetik acuan pengurutan dokumen `TransaksiPembayaran`.
 function waktuUrutTransaksi(item: TransaksiPembayaran): number {
   return (
     parseWaktuPembayaran(item.waktuTransaksi)?.getTime() ??
@@ -191,6 +198,7 @@ export function urutkanPembayaran(daftar: readonly TransaksiPembayaran[]): Trans
 export type FilterTagihan = "semua" | "belum_lunas" | "lunas";
 export type FilterPembayaran = "semua" | StatusPembayaran;
 
+/** Menyaring daftar tagihan denda berdasarkan tab filter UI (`semua`, `belum_lunas`, `lunas`). */
 export function filterTagihan(
   daftar: readonly TagihanDenda[],
   filter: FilterTagihan,
@@ -204,6 +212,7 @@ export function filterTagihan(
   return [...daftar];
 }
 
+/** Menyaring daftar riwayat transaksi berdasarkan status pembayaran yang dipilih di UI. */
 export function filterPembayaran(
   daftar: readonly TransaksiPembayaran[],
   filter: FilterPembayaran,
@@ -220,6 +229,7 @@ export interface RingkasanTagihan {
   totalNominalLunas: number;
 }
 
+/** Menghitung total jumlah dan total nominal tagihan lunas vs belum lunas untuk kartu ringkasan. */
 export function ringkasTagihan(daftar: readonly TagihanDenda[]): RingkasanTagihan {
   let jumlahBelumLunas = 0;
   let jumlahLunas = 0;
@@ -256,6 +266,7 @@ export interface RingkasanPembayaran {
   totalDibayar: number;
 }
 
+/** Menghitung statistik jumlah transaksi per status dan total nominal yang sudah berhasil dibayar. */
 export function ringkasPembayaran(daftar: readonly TransaksiPembayaran[]): RingkasanPembayaran {
   let jumlahBerhasil = 0;
   let jumlahMenunggu = 0;

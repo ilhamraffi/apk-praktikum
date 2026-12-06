@@ -1,6 +1,9 @@
-// src/app/aslab/perpindahan.tsx
-// Perpindahan praktikan, asprak, atau aslab antar kelas praktikum (tanpa mengubah jadwal sesi),
-// menggunakan pencarian NIM dengan tampilan nama otomatis.
+/*
+ * Layar perpindahan kelas praktikum Aslab (`/aslab/perpindahan`) untuk memindahkan Praktikan,
+ * Asprak, atau Aslab antar kelas tanpa mengubah jadwal sesi.
+ * Membaca daftar kelas (`useDaftarKelas` -> Firestore `classes`) dan daftar akun per peran
+ * (`useDaftarPenggunaPeran` -> Firestore `users`), lalu memindahkan keanggotaan secara atomik via `writeBatch`.
+ */
 import { useMemo, useState } from "react";
 import {
   Alert,
@@ -35,6 +38,7 @@ const OPSI_PERAN: { value: Role; label: string }[] = [
   { value: "ASLAB", label: "Aslab" },
 ];
 
+// Mengecek apakah UID pengguna terdaftar pada suatu kelas sesuai peran targetnya.
 function terdaftarDiKelas(kelas: Kelas, uid: string, peran: Role): boolean {
   if (peran === "PRAKTIKAN") {
     return Array.isArray(kelas.pesertaUids) && kelas.pesertaUids.includes(uid);
@@ -45,6 +49,7 @@ function terdaftarDiKelas(kelas: Kelas, uid: string, peran: Role): boolean {
   return Array.isArray(kelas.aslabUids) && kelas.aslabUids.includes(uid);
 }
 
+// Komponen layar pemindahan pengguna berdasarkan NIM dari kelas praktikum asal ke kelas tujuan.
 export default function PerpindahanPraktikumScreen() {
   const insets = useSafeAreaInsets();
   const { role, loading } = useAuth();
@@ -139,6 +144,7 @@ export default function PerpindahanPraktikumScreen() {
     );
   }
 
+  // Mengubah peran target (Praktikan/Asprak/Aslab) dan mereset NIM serta pilihan kelas.
   const gantiPeran = (peranBaru: Role) => {
     setPeranTarget(peranBaru);
     setNimInput("");
@@ -147,6 +153,7 @@ export default function PerpindahanPraktikumScreen() {
     setPesan("");
   };
 
+  // Mengisi input NIM dari daftar saran pencarian dan mereset pilihan kelas asal/tujuan.
   const pilihSaran = (user: ProfilUser) => {
     setNimInput(user.nim ?? "");
     setDariKelasId("");
@@ -154,6 +161,7 @@ export default function PerpindahanPraktikumScreen() {
     setPesan("");
   };
 
+  // Memindahkan UID pengguna dari dokumen Firestore `classes` asal ke `classes` tujuan dalam satu writeBatch atomik.
   const pindah = async () => {
     if (!penggunaTerpilih?.uid) {
       setPesan("Masukkan NIM pengguna yang valid terlebih dahulu.");
@@ -424,6 +432,7 @@ export default function PerpindahanPraktikumScreen() {
 
           {pesan ? <Text style={styles.message}>{pesan}</Text> : null}
 
+          {/* Tombol eksekusi perpindahan: memanggil pindah() untuk memperbarui kelas asal & tujuan di Firestore */}
           <TouchableOpacity
             onPress={() => void pindah()}
             disabled={!valid || memproses || loadingKelas}

@@ -1,5 +1,6 @@
 // src/components/shared/DropdownPilihan.tsx
-// Komponen dropdown serbaguna bergaya HadirLab (tanpa paket native tambahan).
+// Komponen dropdown inline serbaguna bergaya HadirLab tanpa paket native tambahan untuk memilih satu opsi dari daftar.
+// Dipakai di berbagai formulir asisten maupun praktikan (mis. pilihan kelas, lab, atau kategori) dan mengirim nilai terpilih via `onPilih`.
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { radius, warna } from "../../theme";
@@ -20,6 +21,7 @@ interface DropdownPilihanProps {
   accessibilityLabel?: string;
 }
 
+// Merender tombol pemicu dropdown serta daftar pilihan gulir inline ketika sedang terbuka.
 export function DropdownPilihan({
   nilai,
   opsi,
@@ -35,6 +37,7 @@ export function DropdownPilihan({
 
   return (
     <View style={styles.wrap}>
+      {/* Tombol pemicu untuk membuka atau menutup daftar opsi dropdown */}
       <TouchableOpacity
         disabled={disabled}
         accessibilityRole="button"
@@ -62,6 +65,7 @@ export function DropdownPilihan({
         </Text>
       </TouchableOpacity>
 
+      {/* Daftar opsi inline; mengetuk item akan memanggil `onPilih(item.value)` lalu menutup dropdown */}
       {dropdownTerbuka ? (
         <View style={styles.listBox}>
           {opsi.length === 0 ? (

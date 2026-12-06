@@ -1,3 +1,7 @@
+// src/utils/izinAsisten.ts
+// Peran: Utilitas validasi, sanitasi, pengurutan, dan pemformatan dokumen pengajuan izin (`permissions/{izinId}`).
+// Alur terhubung: Dipakai oleh layar & service pemeriksaan izin asisten (`src/app/asisten/izin/**`)
+// dan daftar izin praktikan agar pembacaan snapshot Firestore aman dari data tidak lengkap.
 // Utilitas pemeriksaan izin — milik Fauzan. Tidak mengubah kontrak bersama.
 import type { PengajuanIzin, StatusIzin } from "../types";
 
@@ -6,10 +10,12 @@ export const LABEL_STATUS_IZIN: Record<StatusIzin, string> = {
   pending: "Menunggu", approved: "Diterima", rejected: "Ditolak",
 };
 
+/** Memastikan ID dokumen/UID izin berupa string valid tanpa karakter path traversal. */
 export function idIzinValid(nilai: unknown): nilai is string {
   return typeof nilai === "string" && Boolean(nilai.trim()) && !nilai.includes("/") && nilai !== "." && nilai !== "..";
 }
 
+/** Mengambil teks string yang sudah di-trim atau mengembalikan nilai pengganti bila kosong. */
 export function teksIzin(nilai: unknown, pengganti: string): string {
   return typeof nilai === "string" && nilai.trim() ? nilai.trim() : pengganti;
 }
@@ -46,6 +52,7 @@ export function isiIzinSama(a: PengajuanIzin, b: PengajuanIzin): boolean {
   return a.id === b.id && a.uid === b.uid && a.sessionId === b.sessionId && a.alasan === b.alasan;
 }
 
+// Mengonversi Timestamp Firestore atau string ISO-8601 bertimezone menjadi objek Date.
 function tanggalIzin(nilai: unknown): Date | null {
   try {
     let tanggal: unknown = null;
@@ -60,12 +67,14 @@ function tanggalIzin(nilai: unknown): Date | null {
   }
 }
 
+/** Mengurutkan daftar pengajuan izin dari yang paling baru dibuat (fallback urutan ID). */
 export function urutkanIzin(daftar: PengajuanIzin[]): PengajuanIzin[] {
   return [...daftar].sort((a, b) =>
     (tanggalIzin(b.dibuatPada)?.getTime() ?? 0) - (tanggalIzin(a.dibuatPada)?.getTime() ?? 0)
     || (a.id ?? "").localeCompare(b.id ?? ""));
 }
 
+/** Memformat waktu pembuatan/keputusan izin ke format lokal Indonesia (WIB). */
 export function formatWaktuIzin(nilai: unknown): string {
   const tanggal = tanggalIzin(nilai);
   if (!tanggal) return "Waktu server belum tersedia";

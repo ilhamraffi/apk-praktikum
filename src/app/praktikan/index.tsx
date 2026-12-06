@@ -1,6 +1,9 @@
-// src/app/praktikan/index.tsx
-// SRS-02 praktikan: jadwal hanya dari kelas yang diikuti pengguna.
-// Beranda praktikan: sapaan, ringkasan sesi, dan jadwal. Riwayat, izin, dan profil ada di navbar.
+/**
+ * Layar Beranda Praktikan (`/praktikan`, SRS-02): menampilkan sapaan, statistik ringkas sesi,
+ * status notifikasi, pintasan ke peta lab, dan daftar jadwal hanya dari kelas yang diikuti praktikan.
+ * Membaca Firestore (`classes`, `sessions`) melalui `useJadwalPraktikan`, serta menavigasi ke
+ * `/praktikan/peta`, `/praktikan/[sesiId]` (lewat `KartuJadwalPraktikan`), atau `/` bila tidak berhak.
+ */
 import { Link } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -20,6 +23,7 @@ import {
   type FilterWaktu,
 } from "../../utils/ringkasanSesi";
 
+// Komponen utama layar beranda jadwal praktikum praktikan
 export default function JadwalPraktikanScreen() {
   const {
     user,
@@ -29,6 +33,7 @@ export default function JadwalPraktikanScreen() {
     errorNotifikasi,
     aktifkanUlangNotifikasi,
   } = useAuth();
+  // Hanya aktifkan langganan jadwal bila pengguna terautentikasi sebagai PRAKTIKAN
   const uid = !loadingAuth && role === "PRAKTIKAN" ? user?.uid : undefined;
   const { sesi, kelas, mapKelas, loading, error, dariCache, cobaLagi } = useJadwalPraktikan(uid);
 
@@ -65,6 +70,7 @@ export default function JadwalPraktikanScreen() {
                 ? "Halaman ini hanya tersedia untuk akun praktikan."
                 : "Identitas akun belum lengkap. Silakan masuk ulang."}
           </Text>
+          {/* Mengarahkan kembali ke gerbang login/beranda (/) bila peran tidak sesuai */}
           <Link href="/" asChild>
             <TouchableOpacity style={styles.deniedBtn}>
               <Text style={styles.deniedBtnText}>{user ? "Kembali" : "Ke halaman masuk"}</Text>
@@ -75,10 +81,12 @@ export default function JadwalPraktikanScreen() {
     );
   }
 
+  // Helper untuk memformat label kelas (nama & kode) berdasarkan classId
   const labelKelas = (classId: string) => {
     const k = mapKelas.get(classId);
     return k ? `${k.nama} (${k.kode})` : undefined;
   };
+  // Menghitung ringkasan jumlah sesi hari ini, sedang dibuka, dan total sesi
   const ringkas = ringkasSesi(sesi, sekarang);
 
   return (
@@ -87,6 +95,7 @@ export default function JadwalPraktikanScreen() {
         data={loading || error ? [] : sesiTampil}
         keyExtractor={(item) => item.id ?? ""}
         renderItem={({ item }) => (
+          /* KartuJadwalPraktikan mengarahkan praktikan ke detail sesi (/praktikan/[sesiId]) */
           <KartuJadwalPraktikan sesi={item} kelasLabel={labelKelas(item.classId)} />
         )}
         contentContainerStyle={styles.content}
@@ -101,6 +110,7 @@ export default function JadwalPraktikanScreen() {
               <KartuStatistik angka={ringkas.total} label="Total sesi" />
             </View>
 
+            {/* Peringatan notifikasi perangkat dengan aksi aktivasi ulang */}
             {statusNotifikasi ? (
               <PeringatanNotifikasi
                 status={statusNotifikasi}
@@ -109,6 +119,7 @@ export default function JadwalPraktikanScreen() {
               />
             ) : null}
 
+            {/* Pintasan menuju tab peta lokasi laboratorium (/praktikan/peta) */}
             <Link href="/praktikan/peta" asChild>
               <TouchableOpacity
                 accessibilityRole="link"
@@ -121,6 +132,7 @@ export default function JadwalPraktikanScreen() {
 
             <View style={styles.seksi}>
               <Text accessibilityRole="header" style={styles.seksiJudul}>Jadwal saya</Text>
+              {/* Dropdown penyaring jadwal berdasarkan rentang waktu */}
               <DropdownFilterWaktu nilai={filterWaktu} onUbah={setFilterWaktu} />
             </View>
 
@@ -135,6 +147,7 @@ export default function JadwalPraktikanScreen() {
           error ? (
             <View style={styles.feedback}>
               <ErrorBanner message={error} />
+              {/* Aksi memuat ulang langganan jadwal praktikan saat galat */}
               <TouchableOpacity onPress={cobaLagi} style={styles.secondaryButton} accessibilityRole="button">
                 <Text style={styles.secondaryText}>Coba lagi</Text>
               </TouchableOpacity>

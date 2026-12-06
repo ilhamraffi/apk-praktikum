@@ -1,8 +1,13 @@
+// src/components/izin/HasilAnalisisIzin.tsx
+// Kartu ringkasan hasil analisis AI untuk sebuah pengajuan izin praktikan.
+// Dipakai oleh AlasanPengajuanIzin (`components/asisten/izin/InformasiPengajuanIzin.tsx`)
+// serta layar izin praktikan, dengan pemetaan teks status AI dari `utils/hasilAI.ts`.
 import { StyleSheet, Text, View } from "react-native";
 import type { PengajuanIzin } from "../../types";
 import { informasiHasilAI } from "../../utils/hasilAI";
 import { warna } from "../../theme";
 
+// Merender judul, hasil klasifikasi, dan penjelasan analisis AI untuk pengajuan izin.
 export function HasilAnalisisIzin({ pengajuan }: { pengajuan: PengajuanIzin }) {
   const informasi = informasiHasilAI(pengajuan);
   return (

@@ -1,7 +1,8 @@
 // backend/api/notifikasi/kirim.ts
-// POST /api/notifikasi/kirim
-// Pengirim push notification kegiatan praktikum (sesi dibuka, jadwal berubah,
-// keputusan izin) lewat backend Vercel dengan verifikasi Firebase ID Token & role.
+// Peran: Endpoint serverless Vercel `POST /api/notifikasi/kirim` untuk mengirim push notification FCM kegiatan praktikum.
+// Alur terhubung: Dipanggil oleh klien aplikasi (peran ASISTEN/ASLAB) saat membuka sesi, mengubah jadwal, atau memutus izin;
+// membaca `users/{uid}`, `sessions/{sessionId}`, `classes/{classId}`, dan `permissions/{izinId}`, lalu mengirim FCM
+// lewat `backend/lib/firebaseAdmin.ts` dengan deep-link `data.route` ke layar praktikan (`/praktikan/presensi/:id`, `/praktikan/:id`, `/praktikan/izin`).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   ambilDb,
@@ -9,6 +10,7 @@ import {
   verifikasiBearerToken,
 } from "../../lib/firebaseAdmin";
 
+// Handler utama `POST /api/notifikasi/kirim`: autentikasi Bearer token, cek role ASISTEN/ASLAB, dan dispatch FCM per jenis event.
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") {
@@ -16,6 +18,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
+    // 1. Verifikasi Firebase ID Token pemanggil dan pastikan perannya ASISTEN atau ASLAB.
     const decoded = await verifikasiBearerToken(req);
     const db = ambilDb();
     const callerSnap = await db.doc(`users/${decoded.uid}`).get();
@@ -26,6 +29,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const jenis = typeof req.body?.jenis === "string" ? req.body.jenis : "";
 
+    // 2a. Cabang notifikasi sesi dibuka / jadwal berubah: kirim ke seluruh `pesertaUids` pada kelas terkait.
     if (jenis === "sesi_dibuka" || jenis === "jadwal_berubah") {
       const sessionId =
         typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : "";
@@ -45,6 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const nama = typeof sesi.namaPraktikum === "string" ? sesi.namaPraktikum : "Praktikum";
       const modul = typeof sesi.modul === "string" ? sesi.modul : "";
 
+      // Kirim push notification FCM dengan `data.route` mengarah ke layar presensi atau detail sesi praktikan.
       await kirimNotifikasiKeUids(pesertaUids, {
         title: jenis === "sesi_dibuka" ? "Sesi praktikum dibuka" : "Jadwal praktikum berubah",
         body:
@@ -63,6 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ ok: true, terkirimKe: pesertaUids.length });
     }
 
+    // 2b. Cabang notifikasi keputusan izin: kirim ke praktikan pemilik pengajuan, mengarah ke `/praktikan/izin`.
     if (jenis === "izin_diputuskan") {
       const izinId = typeof req.body?.izinId === "string" ? req.body.izinId.trim() : "";
       if (!izinId || izinId.includes("/")) {

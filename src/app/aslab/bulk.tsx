@@ -1,5 +1,9 @@
-// src/app/aslab/bulk.tsx
-// Bulk & Single Insert Aslab: Lab per mata kuliah, Praktikan ke kelas, dan Asprak ke kelas.
+/*
+ * Layar Bulk & Single Insert Aslab (`/aslab/bulk`) untuk menambah laboratorium per mata kuliah
+ * atau mendaftarkan praktikan dan asprak ke kelas praktikum melalui file CSV maupun input manual.
+ * Membaca koleksi Firestore `classes` (`useDaftarKelas`) dan `users`, serta menulis ke `labs` (addDoc)
+ * atau `classes` (updateDoc `pesertaUids`/`asistenUids`). Mengarah ke `/aslab/lab?tab=kelas` jika kelas kosong.
+ */
 // Mendukung file CSV 2 kolom (`nim`, `nama`) maupun 3 kolom (`nim`, `nama`, `email`).
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
@@ -64,12 +68,14 @@ const LABEL_KOLOM: Record<string, string> = {
   email: "Email (opsional)",
 };
 
+// Mengubah nama kunci field CSV/objek menjadi label formulir yang mudah dibaca.
 function labelKolomBulk(key: string): string {
   if (LABEL_KOLOM[key]) return LABEL_KOLOM[key];
   const spasi = key.replace(/([a-z])([A-Z])/g, "$1 $2");
   return spasi.charAt(0).toUpperCase() + spasi.slice(1);
 }
 
+// Menentukan jenis keyboard perangkat yang sesuai untuk tiap kolom input bulk.
 function keyboardUntukKolom(key: string) {
   if (key === "email") return "email-address" as const;
   if (key === "nim" || key === "radiusMeter" || key === "gracePeriodMenit" || key === "nominalDenda") {
@@ -81,6 +87,7 @@ function keyboardUntukKolom(key: string) {
   return "default" as const;
 }
 
+// Komponen layar impor CSV dan entri manual data lab, praktikan, atau asprak oleh Aslab.
 export default function BulkAslabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -104,6 +111,7 @@ export default function BulkAslabScreen() {
     );
   }
 
+  // Membuat file template CSV sesuai jenis bulk di cache perangkat lalu membuka dialog berbagi/unduh.
   const unduhTemplate = async () => {
     try {
       const template = buatTemplateCsv(jenis);
@@ -120,6 +128,7 @@ export default function BulkAslabScreen() {
     }
   };
 
+  // Membuka pemilih file dokumen CSV, membaca isinya, lalu mem-parsing dan memvalidasi tiap baris.
   const pilihFile = async () => {
     setPesan("");
     const hasil = await DocumentPicker.getDocumentAsync({
@@ -149,6 +158,7 @@ export default function BulkAslabScreen() {
     }
   };
 
+  // Menambahkan satu baris kosong ke daftar untuk entri manual (Single Insert).
   const tambahBarisManual = () => {
     setPesan("");
     const dataBaru: DataBarisBulk =
@@ -179,10 +189,12 @@ export default function BulkAslabScreen() {
     ]);
   };
 
+  // Menghapus satu baris pratinjau berdasarkan ID-nya sebelum disimpan.
   const hapusBaris = (id: string) => {
     setBaris((prev) => prev.filter((item) => item.id !== id));
   };
 
+  // Memperbarui data kolom pada satu baris dan memvalidasi ulang status kelayakannya.
   const ubahBaris = (id: string, data: DataBarisBulk) => {
     const masalah = validasiBarisBulk(jenis, data);
     setBaris((prev) =>
@@ -204,6 +216,7 @@ export default function BulkAslabScreen() {
     );
   };
 
+  // Mengaktifkan atau menonaktifkan pilihan baris yang valid agar ikut/tidak ikut disimpan.
   const toggleTerima = (item: BarisBulkItem) => {
     setBaris((prev) =>
       prev.map((row) =>
@@ -214,6 +227,7 @@ export default function BulkAslabScreen() {
     );
   };
 
+  // Menyimpan seluruh baris diterima ke Firestore: tambah dokumen `labs`, atau perbarui anggota `classes` setelah cocokkan `users`.
   const simpan = async () => {
     const diterima = baris.filter((item) => item.diterima);
     if (diterima.length === 0) {
@@ -387,6 +401,7 @@ export default function BulkAslabScreen() {
                   <Text style={styles.helperText}>
                     Belum ada kelas. Buat kelas dulu di menu Lab → Kelas.
                   </Text>
+                  {/* Pintasan navigasi ke tab Kelas di /aslab/lab saat belum ada kelas praktikum */}
                   <TouchableOpacity
                     style={styles.buatKelasBtn}
                     onPress={() => router.push("/aslab/lab?tab=kelas" as Href)}
@@ -525,6 +540,7 @@ export default function BulkAslabScreen() {
             );
           })}
 
+          {/* Tombol kirim akhir: mengeksekusi simpan() untuk semua baris yang berstatus diterima */}
           {baris.length > 0 ? (
             <TouchableOpacity
               disabled={memproses || jumlahDiterima === 0}

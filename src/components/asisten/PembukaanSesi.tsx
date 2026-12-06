@@ -1,4 +1,8 @@
 // src/components/asisten/PembukaanSesi.tsx
+// Kartu kontrol pembukaan sesi, pembukaan kembali sesi yang sudah ditutup, serta
+// tampilan dan rotasi kode presensi ruangan. Dipasang di layar detail sesi asisten
+// (app/asisten/[sesiId].tsx), membaca/memperbarui koleksi Firestore `sessions`
+// via `hooks/useSesi.ts`, dan menavigasi ke `/` bila pengguna belum masuk.
 import { useEffect, useState } from "react";
 import { Link } from "expo-router";
 import { Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -14,6 +18,7 @@ import type { Sesi } from "../../types";
 import { KonfirmasiBukaSesi } from "./KonfirmasiBukaSesi";
 import { warna } from "../../theme";
 
+// Komponen kartu kelola pembukaan sesi dan kode presensi aktif untuk asisten.
 export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
   const { user, role } = useAuth();
   const [konfirmasiTerbuka, setKonfirmasiTerbuka] = useState(false);
@@ -45,6 +50,7 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
     };
   }, [asisten, sesi.status, sesi.id, kodeAktif]);
 
+  // Memeriksa apakah ada sesi lain yang masih aktif di lab sama sebelum membuka dialog konfirmasi.
   const mulaiProsesBuka = async () => {
     if (!sesi.id || !bolehMembuka || memeriksaLab || memproses) return;
     setMemeriksaLab(true);
@@ -73,6 +79,7 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
     }
   };
 
+  // Menjalankan pembukaan sesi di Firestore (`sessions`) dan opsional menutup sesi lain di lab sama.
   const konfirmasiPembukaan = async () => {
     if (!sesi.id || !bolehMembuka) {
       setKonfirmasiTerbuka(false);
@@ -94,6 +101,7 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
     }
   };
 
+  // Menghasilkan kode presensi baru secara manual untuk sesi yang sedang dibuka.
   const handleAcakUlang = async () => {
     if (!sesi.id || sesi.status !== "DIBUKA" || mengacakKode) return;
     setMengacakKode(true);
@@ -119,6 +127,7 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
               ? "Ada praktikan yang belum sempat melakukan presensi? Anda dapat membuka kembali sesi ini selama 15 menit ke depan dengan kode presensi baru."
               : "Buka sesi saat praktikum dimulai. Kode presensi acak akan dibuat otomatis untuk dibagikan kepada praktikan di dalam laboratorium."}
           </Text>
+          {/* Memeriksa konflik lab lalu menampilkan dialog KonfirmasiBukaSesi */}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: !asisten || memproses || memeriksaLab }}
@@ -147,6 +156,7 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
             </Text>
           ) : null}
           {!user ? (
+            /* Mengarahkan pengguna yang belum login ke halaman masuk (`/`) */
             <Link href="/" push asChild>
               <Pressable accessibilityRole="link" style={styles.loginLink}>
                 <Text style={styles.linkText}>Ke halaman masuk</Text>
@@ -166,6 +176,7 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
               {kodeAktif || "------"}
             </Text>
             {asisten ? (
+              /* Mengacak ulang kode presensi ruangan secara manual di Firestore */
               <TouchableOpacity
                 accessibilityRole="button"
                 disabled={mengacakKode}
@@ -196,6 +207,7 @@ export function PembukaanSesi({ sesi }: { sesi: Sesi }) {
         </Text>
       ) : null}
 
+      {/* Dialog konfirmasi sebelum membuka sesi atau menutup sesi lain yang bentrok di lab sama */}
       <KonfirmasiBukaSesi
         visible={konfirmasiTerbuka && bolehMembuka && !memproses}
         namaPraktikum={sesi.namaPraktikum?.trim() || "Praktikum"}

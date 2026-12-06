@@ -1,7 +1,11 @@
-// src/app/praktikan/denda/_layout.tsx
-// Daftar tagihan denda dan detail pembayaran Midtrans berada dalam satu tab "Denda".
+/**
+ * Layout tumpukan (Stack) untuk tab Denda Praktikan pada segmen `/praktikan/denda/*`.
+ * Menyatukan daftar tagihan denda (`index.tsx`) dan detail/checkout Midtrans (`[fineId].tsx`)
+ * dalam satu tab Denda dari `src/app/praktikan/_layout.tsx`.
+ */
 import { Stack } from "expo-router";
 
+// Navigator stack tanpa header bawaan untuk alur daftar & pembayaran denda
 export default function DendaPraktikanLayout() {
   return <Stack screenOptions={{ headerShown: false }} />;
 }

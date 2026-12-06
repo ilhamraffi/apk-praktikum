@@ -1,5 +1,7 @@
 // src/hooks/usePeserta.ts
-// Daftar pengguna (praktikan & asprak) untuk pengelolaan kelas oleh Aslab.
+// Peran: Hook real-time untuk membaca daftar akun pengguna (praktikan & asprak) berdasarkan peran.
+// Alur: Dipakai layar manajemen kelas & bulk insert Aslab (`src/app/(aslab)/*`) serta rekap kehadiran Asisten;
+// mendengarkan koleksi Firestore `users` dengan filter `role`.
 import { useEffect, useState } from "react";
 import {
   collection,
@@ -18,6 +20,7 @@ export function useDaftarPraktikan() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Dengarkan daftar pengguna `users` berperan PRAKTIKAN secara real-time terurut NIM
   useEffect(() => {
     const q = query(
       collection(db, "users"),
@@ -50,6 +53,7 @@ export function useDaftarPenggunaPeran(peran: Role) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Dengarkan daftar pengguna `users` berdasarkan `peran` lalu urutkan NIM & nama di sisi client
   useEffect(() => {
     const q = query(collection(db, "users"), where("role", "==", peran));
     const unsub = onSnapshot(

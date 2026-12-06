@@ -1,3 +1,8 @@
+// src/components/asisten/izin/KeputusanPengajuanIzin.tsx
+// Panel aksi persetujuan/penolakan pengajuan izin oleh asisten dengan konfirmasi
+// dua langkah serta perlindungan terhadap data cache atau perubahan isi izin.
+// Dipasang di layar detail izin (`app/asisten/izin/[izinId].tsx`) dan menulis
+// keputusan ke Firestore lewat `putuskanPengajuanIzin` (`hooks/useIzinAsisten.ts`).
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { putuskanPengajuanIzin } from "../../../hooks/useIzinAsisten";
@@ -14,6 +19,7 @@ interface Props {
   tertunda: boolean;
 }
 
+// Komponen panel keputusan asisten (Terima / Tolak) untuk pengajuan izin berstatus pending.
 export function KeputusanPengajuanIzin({ asistenUid, pengajuan, dariCache, tertunda }: Props) {
   const [pilihan, setPilihan] = useState<{ keputusan: KeputusanIzin; ditinjau: PengajuanIzin } | null>(null);
   const [mengirim, setMengirim] = useState(false);
@@ -21,6 +27,7 @@ export function KeputusanPengajuanIzin({ asistenUid, pengajuan, dariCache, tertu
   const [error, setError] = useState<string | null>(null);
   const kunci = useRef(false);
   const aktif = useRef(true);
+  // Menandai status mount komponen agar pembaruan state async aman setelah unmount.
   useEffect(() => {
     aktif.current = true;
     return () => { aktif.current = false; };
@@ -31,11 +38,13 @@ export function KeputusanPengajuanIzin({ asistenUid, pengajuan, dariCache, tertu
       : pilihan && !isiIzinSama(pilihan.ditinjau, pengajuan) ? "Isi pengajuan berubah. Batalkan konfirmasi dan periksa kembali."
         : tersimpan ? "Keputusan tersimpan. Menunggu pembaruan status..." : null;
 
+  // Menetapkan pilihan awal (approved/rejected) dan menyimpan snapshot pengajuan untuk konfirmasi.
   const pilih = (keputusan: KeputusanIzin) => {
     if (kunci.current || pesanNonaktif) return;
     setError(null);
     setPilihan({ keputusan, ditinjau: { ...pengajuan } });
   };
+  // Mengirim keputusan final asisten ke Firestore via putuskanPengajuanIzin.
   const simpan = async () => {
     if (!pilihan || pesanNonaktif || kunci.current) return;
     kunci.current = true;
@@ -53,6 +62,7 @@ export function KeputusanPengajuanIzin({ asistenUid, pengajuan, dariCache, tertu
       }
     }
   };
+  // Membatalkan tahap konfirmasi dan kembali ke tombol pilihan awal.
   const batal = () => {
     if (kunci.current) return;
     setPilihan(null);
@@ -72,11 +82,13 @@ export function KeputusanPengajuanIzin({ asistenUid, pengajuan, dariCache, tertu
           <Text style={styles.title}>{pilihan.keputusan === "approved" ? "Terima pengajuan ini?" : "Tolak pengajuan ini?"}</Text>
           <Text style={styles.description}>Pastikan alasan dan sesi sudah sesuai. Keputusan akan terlihat oleh praktikan setelah tersimpan.</Text>
           <View style={styles.actions}>
+            {/* Mengonfirmasi dan menyimpan keputusan izin ke Firestore */}
             <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: nonaktif, busy: mengirim }} disabled={nonaktif} onPress={simpan}
               style={[styles.button, pilihan.keputusan === "approved" ? styles.accept : styles.reject, nonaktif && styles.disabled]}>
               {mengirim ? <ActivityIndicator color={warna.utamaTeks} /> : null}
               <Text style={styles.buttonText}>{mengirim ? "Menyimpan keputusan..." : pilihan.keputusan === "approved" ? "Ya, terima izin" : "Ya, tolak izin"}</Text>
             </TouchableOpacity>
+            {/* Membatalkan konfirmasi tanpa menyimpan keputusan */}
             <TouchableOpacity accessibilityRole="button" disabled={mengirim || tersimpan} onPress={batal} style={[styles.button, styles.cancel, (mengirim || tersimpan) && styles.disabled]}>
               <Text style={styles.cancelText}>Batal</Text>
             </TouchableOpacity>
@@ -84,9 +96,11 @@ export function KeputusanPengajuanIzin({ asistenUid, pengajuan, dariCache, tertu
         </View>
       ) : (
         <View style={styles.actions}>
+          {/* Memilih aksi terima izin dan masuk ke langkah konfirmasi */}
           <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: nonaktif }} disabled={nonaktif} onPress={() => pilih("approved")} style={[styles.button, styles.accept, nonaktif && styles.disabled]}>
             <Text style={styles.buttonText}>Terima izin</Text>
           </TouchableOpacity>
+          {/* Memilih aksi tolak izin dan masuk ke langkah konfirmasi */}
           <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: nonaktif }} disabled={nonaktif} onPress={() => pilih("rejected")} style={[styles.button, styles.reject, nonaktif && styles.disabled]}>
             <Text style={styles.buttonText}>Tolak izin</Text>
           </TouchableOpacity>

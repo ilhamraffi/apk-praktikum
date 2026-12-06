@@ -1,5 +1,6 @@
 // src/components/shared/HeaderBeranda.tsx
-// Kepala beranda: merek, sapaan sesuai jam, dan tanggal hari ini.
+// Komponen header beranda yang menampilkan identitas aplikasi HadirLab, sapaan waktu otomatis, label peran, dan tanggal hari ini.
+// Dipakai di bagian atas layar beranda asisten dan praktikan dengan helper pemformatan dari `utils/ringkasanSesi`.
 import { StyleSheet, Text, View } from "react-native";
 import { namaDepan, sapaanWaktu, tanggalLengkap } from "../../utils/ringkasanSesi";
 import { radius, warna } from "../../theme";
@@ -10,6 +11,7 @@ type HeaderBerandaProps = {
   peran: string;
 };
 
+// Merender kepala beranda lengkap dengan ikon lonceng dekoratif, sapaan nama depan, serta keterangan peran dan tanggal.
 export function HeaderBeranda({ nama, peran }: HeaderBerandaProps) {
   const sekarang = new Date();
   const depan = namaDepan(nama);
@@ -26,6 +28,7 @@ export function HeaderBeranda({ nama, peran }: HeaderBerandaProps) {
         </View>
       </View>
 
+      {/* Sapaan dinamis sesuai waktu perangkat dan nama depan pengguna */}
       <Text accessibilityRole="header" style={styles.sapaan}>
         {sapaanWaktu(sekarang)}
         {depan ? `, ${depan}` : ""}

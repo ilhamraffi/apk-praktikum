@@ -1,13 +1,18 @@
+// src/components/praktikan/RingkasanPresensi.tsx
+// Komponen tampilan bukti/ringkasan catatan presensi praktikan yang telah tersimpan atau masih tertunda sinkronisasi.
+// Dipanggil pada layar presensi dan detail sesi praktikan setelah data presensi dibaca dari Firestore/cache.
 import { StyleSheet, Text, View } from "react-native";
 import type { CatatanPresensi } from "../../types";
 import { formatJarakMeter, formatWaktuPresensiPraktikan } from "../../utils/presensiPraktikan";
 import { radius, warna } from "../../theme";
 
+// Merender rincian bukti presensi meliputi status kehadiran, nama, NIM, waktu tercatat, jarak GPS, dan catatan opsional.
 export function RingkasanPresensi({ presensi, tertunda = false }: { presensi: CatatanPresensi; tertunda?: boolean }) {
   const punyaJarak = typeof presensi.jarakMeter === "number" && Number.isFinite(presensi.jarakMeter);
 
   return (
     <View accessibilityLiveRegion="polite" style={styles.container}>
+      {/* Header bukti presensi beserta lencana status kehadiran atau indikator menunggu sinkronisasi */}
       <View style={styles.topRow}>
         <Text style={styles.eyebrow}>BUKTI PRESENSI</Text>
         <View style={styles.badge}>

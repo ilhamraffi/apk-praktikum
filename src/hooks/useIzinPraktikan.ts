@@ -1,3 +1,7 @@
+// src/hooks/useIzinPraktikan.ts
+// Peran: Hook real-time dan aksi pengajuan izin serta klasifikasi alasan AI lokal milik praktikan.
+// Alur: Dipakai layar izin praktikan (`src/app/(praktikan)/izin/*`), menulis/membaca koleksi Firestore
+// `permissions` & `users`, serta memanggil klasifikasi lokal `klasifikasikanAlasan` di `src/lib/ai.ts`.
 import { useCallback, useEffect, useState } from "react";
 import {
   collection,
@@ -30,6 +34,7 @@ export async function analisisUlangIzinPraktikan(input: { uid: string; izinId: s
   };
   cekAkun();
   const izinRef = doc(db, "permissions", izinId);
+  // Jalankan transaksi Firestore untuk memverifikasi pemilik/role PRAKTIKAN, klasifikasikan alasan secara lokal, lalu simpan `kategoriAI` & `statusAI`
   await runTransaction(db, async (transaksi) => {
     cekAkun();
     const profil = await transaksi.get(doc(db, "users", uid));
@@ -54,6 +59,7 @@ export async function analisisUlangIzinPraktikan(input: { uid: string; izinId: s
   });
 }
 
+/** Menyimpan pengajuan izin baru ke Firestore `permissions/{uid}_{sessionId}` lalu otomatis menjalankan analisis kategori AI. */
 export async function ajukanIzinPraktikan(input: {
   uid: string;
   sessionId: string;
@@ -69,6 +75,7 @@ export async function ajukanIzinPraktikan(input: {
     throw new Error("Sesi akun berubah. Silakan masuk ulang.");
   }
 
+  // Tulis dokumen pengajuan izin baru dengan ID deterministik per praktikan dan sesi
   const izinRef = doc(db, "permissions", `${input.uid}_${input.sessionId}`);
   await setDoc(izinRef, {
     uid: input.uid,
@@ -82,6 +89,7 @@ export async function ajukanIzinPraktikan(input: {
     diputuskanPada: null,
   });
 
+  // Lanjutkan dengan klasifikasi kategori alasan lokal (best-effort agar gagal AI tidak membatalkan pengajuan)
   try {
     await analisisUlangIzinPraktikan({ uid: input.uid, izinId: izinRef.id });
   } catch {
@@ -102,6 +110,7 @@ const dataKosong = (loading = false): DataIzinPraktikan => ({
   izin: [], loading, error: null, dariCache: false,
 });
 
+/** Hook daftar riwayat pengajuan izin milik praktikan secara real-time dari koleksi Firestore `permissions`. */
 export function useDaftarIzinPraktikan(uid: string | undefined) {
   const [percobaan, setPercobaan] = useState(0);
   const [state, setState] = useState(() => ({
@@ -109,8 +118,10 @@ export function useDaftarIzinPraktikan(uid: string | undefined) {
     percobaan,
     data: dataKosong(Boolean(uid)),
   }));
+  // Memicu langganan ulang listener Firestore saat pengguna meminta muat ulang
   const cobaLagi = useCallback(() => setPercobaan((nilai) => nilai + 1), []);
 
+  // Dengarkan semua dokumen `permissions` milik `uid` secara real-time dan urutkan secara lokal
   useEffect(() => {
     if (!uid) return;
 

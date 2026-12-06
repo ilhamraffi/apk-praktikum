@@ -1,8 +1,8 @@
 // src/components/asisten/FormSesi.tsx
-// Form tambah/ubah sesi. Nama praktikum diambil dari kelas yang dipilih,
-// waktu berupa tanggal + jam (bukan teks bebas), dan sesi baru bisa diulang
-// tiap minggu. Dipasang secara kondisional oleh layar induk sehingga state
-// terinisialisasi dari `awal`.
+// Modal form tambah/ubah sesi praktikum (memilih kelas, tanggal, jam, lab, dan
+// opsi pengulangan mingguan untuk satu semester). Dipanggil dari layar kelola
+// jadwal (KelolaSesiAslab.tsx / app/asisten/jadwal.tsx), lalu mengirim input
+// ke callback `onSimpan` (menulis ke koleksi Firestore `sessions`).
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -43,6 +43,7 @@ type FormSesiProps = {
 const JUMLAH_SEMESTER = 14; // perkiraan jumlah pertemuan dalam satu semester
 const DURASI_MINIMAL_MENIT = 120; // durasi sesi minimal 2 jam (tidak boleh hanya beberapa menit)
 
+// Komponen modal bottom-sheet untuk membuat satu/banyak sesi atau mengubah sesi existing.
 export function FormSesi({
   awal,
   daftarKelas,
@@ -99,6 +100,8 @@ export function FormSesi({
   // Sesi lintas tengah malam: jam selesai lebih kecil dari jam mulai (22:30 -> 00:30).
   const lintasMalam = !!jamMulai && !!jamSelesai && jamSelesai < jamMulai;
 
+  // Memvalidasi kelas, lab, tanggal, durasi minimal 2 jam, dan jumlah pertemuan berulang,
+  // lalu memanggil onSimpan ke layar induk dan menutup modal saat berhasil.
   const submit = async () => {
     setError("");
     if (!classId || !kelasTerpilih) {
@@ -191,6 +194,7 @@ export function FormSesi({
                 </Text>
               ) : (
                 <View style={styles.dropdownWrap}>
+                  {/* Tombol pemicu buka/tutup daftar dropdown pilihan kelas */}
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel={
@@ -414,6 +418,7 @@ export function FormSesi({
 
               {error ? <Text style={styles.error}>{error}</Text> : null}
 
+              {/* Tombol simpan meneruskan jadwal sesi (tunggal/berulang) ke callback onSimpan */}
               <Pressable
                 accessibilityRole="button"
                 onPress={submit}
@@ -431,6 +436,7 @@ export function FormSesi({
                       : "Simpan"}
                 </Text>
               </Pressable>
+              {/* Tombol batal menutup modal tanpa menyimpan sesi */}
               <Pressable
                 accessibilityRole="button"
                 onPress={onBatal}
