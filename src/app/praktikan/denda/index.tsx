@@ -1,9 +1,18 @@
 /**
- * Layar Daftar Tagihan Denda Praktikan (`/praktikan/denda`, SRS-22): menampilkan ringkasan
- * nominal denda belum lunas & lunas, filter tagihan, serta tombol bayar langsung ke Midtrans Sandbox.
- * Membaca koleksi Firestore `fines` dan `payments` lewat `useTagihanPraktikan`, memanggil endpoint
- * backend `buatTransaksiDenda` lalu membuka WebBrowser Midtrans, serta menavigasi ke `/praktikan`,
- * `/praktikan/pembayaran`, `/praktikan/denda/[fineId]` (via `KartuTagihanDenda`), atau `/`.
+ * Layar Daftar Tagihan Denda Praktikan (`/praktikan/denda`, SRS-22).
+ *
+ * Peran utama:
+ * - Menampilkan ringkasan nominal & jumlah tagihan denda (belum lunas vs lunas).
+ * - Menyediakan filter status (`Semua`, `Belum lunas`, `Lunas`) dan daftar kartu tagihan real-time.
+ * - Menyediakan tombol bayar langsung ke Midtrans Snap Sandbox dari setiap kartu tagihan.
+ *
+ * Alur terhubung:
+ * - Membaca koleksi Firestore `fines` & `payments` secara real-time melalui hook `useTagihanPraktikan`
+ *   (`src/hooks/useTagihanPraktikan.ts`).
+ * - Aksi bayar memanggil `buatTransaksiDenda()` (`src/lib/pembayaran.ts`) -> `POST /api/pembayaran/buat`
+ *   (`backend/api/pembayaran/buat.ts`) -> membuka Midtrans Snap di `expo-web-browser`.
+ * - Navigasi keluar ke `/praktikan` (beranda praktikan), `/praktikan/pembayaran` (riwayat pembayaran SRS-23),
+ *   `/praktikan/denda/[fineId]` (rincian tagihan via `KartuTagihanDenda`), atau `/` (halaman masuk jika bukan praktikan).
  */
 import { Link } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -26,18 +35,20 @@ import {
   type FilterTagihan,
 } from "../../../utils/pembayaranPraktikan";
 
-// Pilihan pil filter status pelunasan tagihan denda
+// Daftar opsi pil filter untuk menyaring daftar tagihan denda di tampilan utama
 const OPSI_FILTER: { nilai: FilterTagihan; label: string }[] = [
   { nilai: "semua", label: "Semua" },
   { nilai: "belum_lunas", label: "Belum lunas" },
   { nilai: "lunas", label: "Lunas" },
 ];
 
-// Komponen utama layar daftar tagihan denda keterlambatan praktikan
+// Komponen utama layar daftar tagihan denda keterlambatan praktikan (`/praktikan/denda`)
 export default function DaftarDendaPraktikanScreen() {
+  // Mengambil status autentikasi, akun aktif (`user`), dan peran (`role`) dari AuthContext
   const { user, role, loading: loadingAuth } = useAuth();
+  // Hanya kirim `uid` ke hook Firestore apabila autentikasi selesai dan akun benar-benar berperan PRAKTIKAN
   const uid = !loadingAuth && role === "PRAKTIKAN" ? user?.uid : undefined;
-  // Langganan real-time daftar tagihan denda dan histori pembayaran per tagihan
+  // Langganan real-time koleksi Firestore `fines` dan `payments` milik `uid` praktikan
   const {
     tagihan,
     mapPembayaranPerTagihan,
@@ -47,14 +58,20 @@ export default function DaftarDendaPraktikanScreen() {
     cobaLagi,
   } = useTagihanPraktikan(uid);
 
+  // State tab filter status tagihan aktif (`"semua" | "belum_lunas" | "lunas"`)
   const [filter, setFilter] = useState<FilterTagihan>("semua");
+  // State ID tagihan yang sedang diproses ke Midtrans (menampilkan spinner di kartu terkait & menonaktifkan tombol kartu lain)
   const [sedangBayarId, setSedangBayarId] = useState<string | null>(null);
+  // State pesan galat sementara jika pembuatan transaksi backend atau pembukaan browser Midtrans gagal
   const [errorBayar, setErrorBayar] = useState<string | null>(null);
+  // State pesan informasi setelah browser Midtrans ditutup (menjelaskan status diperbarui otomatis oleh webhook)
   const [infoBayar, setInfoBayar] = useState<string | null>(null);
+  // Ref kunci sinkron (mutex) agar klik ganda cepat tidak memicu 2 request `buatTransaksiDenda` sebelum React sempat re-render
   const sedangBayarRef = useRef(false);
+  // Ref penanda status mount layar agar pemanggilan `setState` setelah `await WebBrowser.openBrowserAsync()` aman dari memory leak
   const aktifRef = useRef(true);
 
-  // Melacak status mount komponen agar pembaruan state setelah await WebBrowser tetap aman
+  // Effect lifecycle mount/unmount: set `aktifRef` ke `true` saat layar aktif dan `false` saat layar ditutup/pindah rute
   useEffect(() => {
     aktifRef.current = true;
     return () => {
@@ -62,13 +79,23 @@ export default function DaftarDendaPraktikanScreen() {
     };
   }, []);
 
-  // Menghitung total nominal/jumlah tagihan serta menyaring daftar berdasarkan filter aktif
+  // Memo agregasi total nominal & jumlah tagihan belum lunas vs lunas untuk kartu statistik di header
   const ringkasan = useMemo(() => ringkasTagihan(tagihan), [tagihan]);
+  // Memo daftar tagihan yang sudah disaring sesuai pil `filter` aktif agar tidak dihitung ulang tiap render
   const daftarTampil = useMemo(() => filterTagihan(tagihan, filter), [tagihan, filter]);
 
-  // Menangani aksi bayar tagihan: memakai ulang tautan pending jika ada atau membuat transaksi baru via backend lalu membuka Midtrans di WebBrowser
+  /**
+   * Handler tombol bayar langsung pada kartu tagihan:
+   * 1. Guard mencegah klik ganda, ID kosong, atau pembayaran ulang pada tagihan yang sudah lunas (`status === "success"`).
+   * 2. Jika tagihan masih `pending` dan punya `orderIdTerakhir`, pakai ulang `redirectUrl` pending yang aman (hemat order).
+   * 3. Jika belum ada URL pending valid, panggil `buatTransaksiDenda()` (`src/lib/pembayaran.ts`) -> `POST /api/pembayaran/buat`
+   *    (`backend/api/pembayaran/buat.ts`) untuk membuat transaksi Midtrans Snap baru.
+   * 4. Validasi URL HTTPS lalu buka halaman checkout Midtrans Snap di `expo-web-browser`.
+   */
   const handleBayar = async (item: TagihanDenda) => {
+    // Guard: hentikan jika dokumen tidak punya ID, tagihan sudah lunas, atau proses bayar lain masih berjalan
     if (!item.id || item.status === "success" || sedangBayarRef.current) return;
+    // Aktifkan kunci sinkron & reset pesan feedback sebelum memulai proses asinkron
     sedangBayarRef.current = true;
     setSedangBayarId(item.id);
     setErrorBayar(null);
@@ -76,33 +103,42 @@ export default function DaftarDendaPraktikanScreen() {
 
     try {
       let targetUrl: string | null = null;
+      // Langkah 1: cek apakah sudah ada transaksi `pending` terakhir milik tagihan ini agar bisa dilanjutkan tanpa buat order baru
       if (item.status === "pending" && item.orderIdTerakhir) {
         const transaksiTerkait = mapPembayaranPerTagihan
           .get(item.id)
           ?.find((trx) => trx.orderId === item.orderIdTerakhir && trx.status === "pending");
+        // Pastikan URL redirect yang tersimpan valid & berprotokol HTTPS
         targetUrl = urlPembayaranAman(transaksiTerkait?.redirectUrl);
       }
 
+      // Langkah 2: jika tidak ada tautan pending valid, buat order Midtrans baru via backend Vercel
+      // Alur: `buatTransaksiDenda(item.id)` (`src/lib/pembayaran.ts`) -> `POST /api/pembayaran/buat` (`backend/api/pembayaran/buat.ts`)
       if (!targetUrl) {
         const hasil = await buatTransaksiDenda(item.id);
         targetUrl = urlPembayaranAman(hasil.redirectUrl);
       }
 
+      // Langkah 3: tolak membuka browser jika URL dari cache maupun server tidak lolos validasi HTTPS
       if (!targetUrl) {
         throw new Error("Tautan pembayaran Midtrans tidak valid.");
       }
 
+      // Langkah 4: buka halaman pembayaran Midtrans Snap Sandbox di browser in-app (`expo-web-browser`)
       await WebBrowser.openBrowserAsync(targetUrl);
+      // Langkah 5: setelah pengguna kembali dari browser, tampilkan info sinkronisasi webhook jika layar masih aktif
       if (aktifRef.current) {
         setInfoBayar(
           "Status tagihan akan diperbarui otomatis setelah konfirmasi diterima dari Midtrans.",
         );
       }
     } catch (err) {
+      // Tangkap error jaringan/backend/validasi dan tampilkan pesan ramah pengguna jika layar masih terpasang
       if (aktifRef.current) {
         setErrorBayar(pesanError(err));
       }
     } finally {
+      // Selalu lepaskan kunci bayar agar pengguna bisa mencoba lagi, lalu matikan spinner jika komponen masih aktif
       sedangBayarRef.current = false;
       if (aktifRef.current) {
         setSedangBayarId(null);
@@ -110,6 +146,7 @@ export default function DaftarDendaPraktikanScreen() {
     }
   };
 
+  // Guard 1: tahan tampilan dengan indikator loading selama status sesi Firebase Auth belum selesai dimuat
   if (loadingAuth) {
     return (
       <SafeAreaView style={styles.page} edges={["top"]}>
@@ -118,6 +155,7 @@ export default function DaftarDendaPraktikanScreen() {
     );
   }
 
+  // Guard 2: batasi layar hanya untuk akun yang sudah login dengan peran `PRAKTIKAN` dan memiliki `uid` valid
   if (!user || role !== "PRAKTIKAN" || !user.uid) {
     return (
       <SafeAreaView style={styles.page} edges={["top"]}>
@@ -126,7 +164,7 @@ export default function DaftarDendaPraktikanScreen() {
             title={!user ? "Belum masuk" : "Akses tidak tersedia"}
             description="Tagihan denda hanya tersedia untuk akun praktikan yang sudah masuk."
           />
-          {/* Mengarahkan kembali ke halaman masuk (/) jika pengguna bukan praktikan */}
+          {/* Link navigasi: mengganti rute saat ini kembali ke halaman awal/masuk (`/`) */}
           <Link href="/" replace asChild>
             <TouchableOpacity style={styles.linkButton} accessibilityRole="link">
               <Text style={styles.linkButtonText}>
@@ -149,7 +187,7 @@ export default function DaftarDendaPraktikanScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.topBar}>
-              {/* Tombol kembali menuju beranda jadwal praktikan (/praktikan) */}
+              {/* Link tombol kembali: mengganti rute menuju beranda jadwal praktikan (`/praktikan`) */}
               <Link href="/praktikan" replace asChild>
                 <TouchableOpacity
                   style={styles.backCircle}
@@ -162,7 +200,7 @@ export default function DaftarDendaPraktikanScreen() {
               <Text accessibilityRole="header" style={styles.topTitle}>
                 Tagihan denda
               </Text>
-              {/* Pintasan menuju layar riwayat seluruh transaksi pembayaran (/praktikan/pembayaran) */}
+              {/* Link tombol pintasan Riwayat: menavigasi ke layar riwayat seluruh pembayaran (`/praktikan/pembayaran`, SRS-23) */}
               <Link href="/praktikan/pembayaran" asChild>
                 <TouchableOpacity
                   style={styles.historyChip}
@@ -174,6 +212,7 @@ export default function DaftarDendaPraktikanScreen() {
               </Link>
             </View>
 
+            {/* Ringkasan statistik denda: nominal & jumlah tagihan belum lunas vs sudah lunas */}
             <View style={styles.statRow}>
               <View style={styles.statCard}>
                 <Text style={styles.statLabel}>Belum lunas</Text>
@@ -191,7 +230,7 @@ export default function DaftarDendaPraktikanScreen() {
               </View>
             </View>
 
-            {/* Pil filter status tagihan (Semua, Belum lunas, Lunas) */}
+            {/* Pil filter status tagihan: klik memanggil `setFilter(opsi.nilai)` untuk menyaring daftar tagihan */}
             <View style={styles.filterRow}>
               {OPSI_FILTER.map((opsi) => {
                 const aktif = filter === opsi.nilai;
@@ -211,14 +250,17 @@ export default function DaftarDendaPraktikanScreen() {
               })}
             </View>
 
+            {/* Banner error pembayaran bila panggilan backend / pembukaan Midtrans gagal */}
             {errorBayar ? <ErrorBanner message={errorBayar} /> : null}
 
+            {/* Kotak informasi pasca menutup halaman Midtrans mengenai pembaruan status otomatis via webhook */}
             {infoBayar ? (
               <View accessibilityLiveRegion="polite" style={styles.infoBox}>
                 <Text style={styles.infoText}>{infoBayar}</Text>
               </View>
             ) : null}
 
+            {/* Pemberitahuan saat data Firestore sementara dibaca dari cache lokal perangkat (offline) */}
             {dariCache && !error ? (
               <Text style={styles.cacheNotice}>
                 Menampilkan data tersimpan di perangkat. Status terbaru akan dimuat saat terhubung ke server.
@@ -227,7 +269,7 @@ export default function DaftarDendaPraktikanScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          /* KartuTagihanDenda menavigasi ke detail (/praktikan/denda/[fineId]) atau memicu handleBayar */
+          /* KartuTagihanDenda: tombol "Rincian" menavigasi ke `/praktikan/denda/[fineId]`, tombol bayar memicu `handleBayar(target)` */
           <KartuTagihanDenda
             tagihan={item}
             onBayar={(target) => void handleBayar(target)}
@@ -239,7 +281,7 @@ export default function DaftarDendaPraktikanScreen() {
           error ? (
             <View style={styles.feedback}>
               <ErrorBanner message={error} />
-              {/* Aksi memuat ulang daftar tagihan denda saat galat */}
+              {/* Tombol Coba lagi: memanggil `cobaLagi()` dari `useTagihanPraktikan` untuk menyambung ulang listener Firestore */}
               <TouchableOpacity
                 onPress={cobaLagi}
                 style={styles.retryButton}
@@ -249,8 +291,10 @@ export default function DaftarDendaPraktikanScreen() {
               </TouchableOpacity>
             </View>
           ) : loading ? (
+            /* Status memuat saat snapshot awal koleksi `fines` dan `payments` belum diterima */
             <Loading label="Memuat tagihan dendamu..." />
           ) : (
+            /* Status kosong menyesuaikan filter aktif (`belum_lunas`, `lunas`, atau `semua`) */
             <Empty
               title={
                 filter === "belum_lunas"

@@ -1,8 +1,17 @@
 /**
- * Layar Riwayat Pembayaran Praktikan (`/praktikan/pembayaran`, SRS-23): menampilkan ringkasan
- * total dibayar, jumlah transaksi, filter status (`semua`, `success`, `pending`, `failed`),
- * serta daftar kartu transaksi persisten dari koleksi Firestore `payments` & `fines` via
- * `useTagihanPraktikan`. Dipanggil dari tab Denda (`/praktikan/denda`) dan menavigasi kembali ke `/praktikan/denda` atau `/`.
+ * Layar Riwayat Pembayaran Praktikan (`/praktikan/pembayaran`, SRS-23).
+ *
+ * Peran utama:
+ * - Menampilkan ringkasan total nominal yang sudah dibayar, jumlah transaksi berhasil, dan transaksi menunggu.
+ * - Menyediakan filter status pembayaran (`Semua`, `Berhasil`, `Menunggu`, `Gagal`).
+ * - Menampilkan seluruh daftar transaksi pembayaran persisten milik praktikan secara real-time.
+ *
+ * Alur terhubung:
+ * - Dipanggil dari layar daftar tagihan denda (`/praktikan/denda`) maupun kartu lunas pada `/praktikan/denda/[fineId]`.
+ * - Membaca koleksi Firestore `payments` & `fines` secara real-time melalui `useTagihanPraktikan`
+ *   (`src/hooks/useTagihanPraktikan.ts`).
+ * - Navigasi keluar ke `/praktikan/denda` (daftar tagihan), `/praktikan/denda/[fineId]` (via tombol "Lihat tagihan"
+ *   pada `KartuRiwayatPembayaran`), atau `/` (halaman masuk bila bukan praktikan).
  */
 import { Link } from "expo-router";
 import { useMemo, useState } from "react";
@@ -20,7 +29,7 @@ import {
   type FilterPembayaran,
 } from "../../utils/pembayaranPraktikan";
 
-// Opsi pil filter status transaksi pembayaran
+// Daftar opsi pil filter untuk menyaring riwayat transaksi pembayaran berdasarkan status Midtrans
 const OPSI_FILTER: { nilai: FilterPembayaran; label: string }[] = [
   { nilai: "semua", label: "Semua" },
   { nilai: "success", label: "Berhasil" },
@@ -28,11 +37,13 @@ const OPSI_FILTER: { nilai: FilterPembayaran; label: string }[] = [
   { nilai: "failed", label: "Gagal" },
 ];
 
-// Komponen utama layar riwayat pembayaran denda praktikan
+// Komponen utama layar riwayat pembayaran denda praktikan (`/praktikan/pembayaran`)
 export default function RiwayatPembayaranPraktikanScreen() {
+  // Mengambil status autentikasi, akun aktif (`user`), dan peran (`role`) dari AuthContext
   const { user, role, loading: loadingAuth } = useAuth();
+  // Hanya aktifkan listener Firestore apabila autentikasi selesai dan peran pengguna adalah PRAKTIKAN
   const uid = !loadingAuth && role === "PRAKTIKAN" ? user?.uid : undefined;
-  // Langganan real-time koleksi payments dan fines milik praktikan
+  // Langganan real-time koleksi Firestore `payments` & `fines` milik `uid` praktikan
   const {
     pembayaran,
     mapTagihan,
@@ -42,15 +53,18 @@ export default function RiwayatPembayaranPraktikanScreen() {
     cobaLagi,
   } = useTagihanPraktikan(uid);
 
+  // State pilihan filter status transaksi aktif (`"semua" | "success" | "pending" | "failed"`)
   const [filter, setFilter] = useState<FilterPembayaran>("semua");
 
-  // Menghitung ringkasan nominal terbayar & menyaring transaksi sesuai filter aktif
+  // Memo agregasi statistik pembayaran (total dibayar, jumlah berhasil, total transaksi, jumlah menunggu)
   const ringkasan = useMemo(() => ringkasPembayaran(pembayaran), [pembayaran]);
+  // Memo daftar transaksi yang disaring sesuai pil `filter` aktif agar hemat komputasi saat re-render
   const daftarTampil = useMemo(
     () => filterPembayaran(pembayaran, filter),
     [pembayaran, filter],
   );
 
+  // Guard 1: tahan tampilan dengan indikator loading selama status sesi Firebase Auth belum selesai dimuat
   if (loadingAuth) {
     return (
       <SafeAreaView style={styles.page} edges={["top"]}>
@@ -59,6 +73,7 @@ export default function RiwayatPembayaranPraktikanScreen() {
     );
   }
 
+  // Guard 2: batasi layar hanya untuk pengguna yang sudah login dengan peran `PRAKTIKAN` dan memiliki `uid` valid
   if (!user || role !== "PRAKTIKAN" || !user.uid) {
     return (
       <SafeAreaView style={styles.page} edges={["top"]}>
@@ -67,7 +82,7 @@ export default function RiwayatPembayaranPraktikanScreen() {
             title={!user ? "Belum masuk" : "Akses tidak tersedia"}
             description="Riwayat pembayaran hanya tersedia untuk akun praktikan yang sudah masuk."
           />
-          {/* Aksi kembali ke halaman masuk (/) jika pengguna bukan praktikan */}
+          {/* Link navigasi: mengganti rute kembali ke halaman awal/masuk (`/`) */}
           <Link href="/" replace asChild>
             <TouchableOpacity style={styles.linkButton} accessibilityRole="link">
               <Text style={styles.linkButtonText}>
@@ -90,7 +105,7 @@ export default function RiwayatPembayaranPraktikanScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.topBar}>
-              {/* Tombol kembali menuju daftar tagihan denda (/praktikan/denda) */}
+              {/* Link tombol kembali: mengganti rute menuju layar daftar tagihan denda (`/praktikan/denda`) */}
               <Link href="/praktikan/denda" replace asChild>
                 <TouchableOpacity
                   style={styles.backCircle}
@@ -103,7 +118,7 @@ export default function RiwayatPembayaranPraktikanScreen() {
               <Text accessibilityRole="header" style={styles.topTitle}>
                 Riwayat pembayaran
               </Text>
-              {/* Pintasan ke layar daftar tagihan denda (/praktikan/denda) */}
+              {/* Link chip Tagihan: menavigasi ke layar daftar tagihan denda (`/praktikan/denda`, SRS-22) */}
               <Link href="/praktikan/denda" asChild>
                 <TouchableOpacity
                   style={styles.tagihanChip}
@@ -115,6 +130,7 @@ export default function RiwayatPembayaranPraktikanScreen() {
               </Link>
             </View>
 
+            {/* Kartu statistik ringkasan total nominal berhasil dibayar dan jumlah seluruh transaksi */}
             <View style={styles.statRow}>
               <View style={styles.statCard}>
                 <Text style={styles.statLabel}>Total dibayar</Text>
@@ -130,7 +146,7 @@ export default function RiwayatPembayaranPraktikanScreen() {
               </View>
             </View>
 
-            {/* Pil filter status pembayaran (Semua, Berhasil, Menunggu, Gagal) */}
+            {/* Pil filter status pembayaran: klik memanggil `setFilter(opsi.nilai)` untuk menyaring daftar transaksi */}
             <View style={styles.filterRow}>
               {OPSI_FILTER.map((opsi) => {
                 const aktif = filter === opsi.nilai;
@@ -150,6 +166,7 @@ export default function RiwayatPembayaranPraktikanScreen() {
               })}
             </View>
 
+            {/* Pemberitahuan saat data sementara dimuat dari cache lokal perangkat (kondisi offline) */}
             {dariCache && !error ? (
               <Text style={styles.cacheNotice}>
                 Menampilkan data tersimpan di perangkat. Data terbaru akan dimuat saat terhubung ke server.
@@ -158,6 +175,8 @@ export default function RiwayatPembayaranPraktikanScreen() {
           </View>
         }
         renderItem={({ item }) => (
+          /* KartuRiwayatPembayaran: melengkapi tanggal tagihan asli lewat `mapTagihan.get(item.fineId)`
+             dan menyediakan tombol "Lihat tagihan" yang menavigasi ke `/praktikan/denda/[fineId]` */
           <KartuRiwayatPembayaran
             transaksi={item}
             tanggalTagihan={mapTagihan.get(item.fineId)?.dibuatPada}
@@ -167,7 +186,7 @@ export default function RiwayatPembayaranPraktikanScreen() {
           error ? (
             <View style={styles.feedback}>
               <ErrorBanner message={error} />
-              {/* Aksi memuat ulang riwayat pembayaran jika terjadi galat */}
+              {/* Tombol Coba lagi: memanggil `cobaLagi()` dari `useTagihanPraktikan` untuk menyambung ulang listener Firestore */}
               <TouchableOpacity
                 onPress={cobaLagi}
                 style={styles.retryButton}
@@ -177,8 +196,10 @@ export default function RiwayatPembayaranPraktikanScreen() {
               </TouchableOpacity>
             </View>
           ) : loading ? (
+            /* Status memuat saat snapshot awal koleksi `payments` dan `fines` belum diterima */
             <Loading label="Memuat riwayat pembayaranmu..." />
           ) : (
+            /* Status kosong menyesuaikan apakah filter aktif `semua` atau status tertentu */
             <Empty
               title={
                 filter === "semua"

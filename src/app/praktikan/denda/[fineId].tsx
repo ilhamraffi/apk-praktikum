@@ -1,9 +1,19 @@
 /**
- * Layar Rincian 1 Tagihan Denda Praktikan (`/praktikan/denda/[fineId]`, SRS-22): menampilkan
- * detail keterlambatan & nominal, memulai atau melanjutkan checkout Midtrans Snap Sandbox melalui
- * endpoint backend `buatTransaksiDenda`, serta memantau pembaruan status real-time hasil webhook
- * dari koleksi Firestore `fines` & `payments`. Dipanggil dari `/praktikan/denda` dan menavigasi
- * kembali ke `/praktikan/denda`, ke `/praktikan/pembayaran`, atau ke `/`.
+ * Layar Rincian 1 Tagihan Denda Praktikan (`/praktikan/denda/[fineId]`, SRS-22).
+ *
+ * Peran utama:
+ * - Menampilkan rincian lengkap satu tagihan denda (praktikum, modul, nominal, keterlambatan, status, & riwayat order).
+ * - Memungkinkan praktikan melanjutkan checkout Midtrans Snap yang masih pending atau membuat transaksi baru.
+ * - Menerima pembaruan status pelunasan secara real-time setelah webhook Midtrans memperbarui Firestore.
+ *
+ * Alur terhubung:
+ * - Dipanggil dari tombol "Rincian" pada `/praktikan/denda` (`KartuTagihanDenda`) atau tombol "Lihat tagihan"
+ *   pada `/praktikan/pembayaran` (`KartuRiwayatPembayaran`).
+ * - Membaca koleksi Firestore `fines` & `payments` secara real-time melalui `useTagihanPraktikan`
+ *   (`src/hooks/useTagihanPraktikan.ts`).
+ * - Aksi bayar baru memanggil `buatTransaksiDenda()` (`src/lib/pembayaran.ts`) -> `POST /api/pembayaran/buat`
+ *   (`backend/api/pembayaran/buat.ts`) -> membuka Midtrans Snap di `expo-web-browser`.
+ * - Navigasi keluar ke `/praktikan/denda` (daftar tagihan), `/praktikan/pembayaran` (riwayat pembayaran), atau `/` (halaman masuk).
  */
 import { Link, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -35,15 +45,18 @@ import {
   urlPembayaranAman,
 } from "../../../utils/pembayaranPraktikan";
 
-// Komponen utama layar detail dan pembayaran satu tagihan denda
+// Komponen utama layar rincian & pembayaran satu tagihan denda (`/praktikan/denda/[fineId]`)
 export default function DetailDendaPraktikanScreen() {
-  // Membaca parameter dinamis fineId dari URL rute
+  // Membaca segmen parameter dinamis `fineId` dari rute Expo Router (`/praktikan/denda/[fineId]`)
   const { fineId } = useLocalSearchParams<{ fineId?: string | string[] }>();
+  // Normalisasi `fineId` menjadi string bersih (mengabaikan bentuk array/spasi berlebih)
   const id = typeof fineId === "string" ? fineId.trim() : "";
+  // Mengambil status autentikasi, akun aktif (`user`), dan peran (`role`) dari AuthContext
   const { user, role, loading: loadingAuth } = useAuth();
+  // Listener Firestore hanya aktif jika autentikasi selesai, peran PRAKTIKAN, dan parameter `id` tersedia
   const uid = !loadingAuth && role === "PRAKTIKAN" && id ? user?.uid : undefined;
 
-  // Langganan real-time tagihan dan daftar transaksi pembayaran milik praktikan
+  // Langganan real-time koleksi `fines` & `payments` milik `uid` praktikan beserta peta lookup cepat
   const {
     mapTagihan,
     mapPembayaranPerTagihan,
@@ -53,13 +66,18 @@ export default function DetailDendaPraktikanScreen() {
     cobaLagi,
   } = useTagihanPraktikan(uid);
 
+  // State indikator loading saat menyiapkan transaksi backend atau sedang membuka halaman Midtrans
   const [sedangMemproses, setSedangMemproses] = useState(false);
+  // State pesan galat pembayaran bila request ke backend atau validasi URL gagal
   const [errorBayar, setErrorBayar] = useState<string | null>(null);
+  // State pesan informasi setelah browser Midtrans ditutup (menjelaskan status diperbarui otomatis lewat webhook)
   const [infoBayar, setInfoBayar] = useState<string | null>(null);
+  // Ref kunci sinkron (mutex) mencegah klik ganda tombol bayar memicu 2 transaksi bersamaan sebelum state re-render
   const kunciBayarRef = useRef(false);
+  // Ref penanda status mount komponen agar `setState` pasca `await` (WebBrowser / backend) tidak jalan saat layar sudah ditutup
   const aktifRef = useRef(true);
 
-  // Melacak lifecycle mount untuk mencegah setState saat layar sudah ditutup
+  // Effect lifecycle mount/unmount: set `aktifRef` ke `true` saat layar terpasang dan `false` saat dibersihkan
   useEffect(() => {
     aktifRef.current = true;
     return () => {
@@ -67,13 +85,15 @@ export default function DetailDendaPraktikanScreen() {
     };
   }, []);
 
+  // Lookup tagihan berdasarkan `id` dari peta milik `uid` login (otomatis `undefined` jika bukan milik akun ini)
   const tagihan = id ? mapTagihan.get(id) : undefined;
+  // Memo daftar seluruh riwayat percobaan transaksi pembayaran (`payments`) khusus untuk `fineId` ini
   const riwayatTagihan = useMemo(
     () => (id ? mapPembayaranPerTagihan.get(id) ?? [] : []),
     [id, mapPembayaranPerTagihan],
   );
 
-  // Mencari transaksi pending terakhir milik tagihan ini agar bisa dilanjutkan tanpa buat order baru
+  // Memo mencari transaksi berstatus `pending` yang cocok dengan `orderIdTerakhir` agar bisa dilanjutkan tanpa buat order baru
   const transaksiPendingTerakhir = useMemo(() => {
     if (!tagihan || tagihan.status !== "pending" || !tagihan.orderIdTerakhir) {
       return null;
@@ -85,9 +105,14 @@ export default function DetailDendaPraktikanScreen() {
     );
   }, [riwayatTagihan, tagihan]);
 
+  // Validasi protokol HTTPS pada `redirectUrl` transaksi pending sebelum ditawarkan di tombol "Lanjutkan pembayaran Midtrans"
   const urlTertundaAman = urlPembayaranAman(transaksiPendingTerakhir?.redirectUrl);
 
-  // Membuka halaman pembayaran Midtrans Snap di browser in-app dan menampilkan info sinkronisasi webhook
+  /**
+   * Helper membuka halaman pembayaran Midtrans Snap Sandbox di browser in-app (`expo-web-browser`).
+   * Setelah pengguna menutup browser, jika layar masih aktif (`aktifRef.current`), tampilkan pesan bahwa
+   * status akan diperbarui otomatis oleh webhook Midtrans ke Firestore.
+   */
   const bukaHalamanMidtrans = async (url: string) => {
     await WebBrowser.openBrowserAsync(url);
     if (aktifRef.current) {
@@ -97,45 +122,69 @@ export default function DetailDendaPraktikanScreen() {
     }
   };
 
-  // Melanjutkan tautan pembayaran Midtrans yang masih berstatus pending
+  /**
+   * Handler tombol "Lanjutkan pembayaran Midtrans":
+   * 1. Guard mencegah aksi bila URL pending tidak tersedia atau `kunciBayarRef` sedang terkunci.
+   * 2. Kunci proses & tampilkan status loading.
+   * 3. Langsung panggil `bukaHalamanMidtrans(urlTertundaAman)` tanpa membuat order baru di backend.
+   * 4. Lepaskan kunci di blok `finally` setelah selesai atau gagal.
+   */
   const lanjutkanTransaksiTertunda = async () => {
+    // Guard: abaikan jika tidak ada URL pending aman atau proses pembayaran lain sedang berlangsung
     if (!urlTertundaAman || kunciBayarRef.current) return;
+    // Aktifkan kunci sinkron & reset pesan galat/info sebelum membuka browser
     kunciBayarRef.current = true;
     setSedangMemproses(true);
     setErrorBayar(null);
     setInfoBayar(null);
     try {
+      // Buka kembali tautan Midtrans Snap yang masih berstatus pending
       await bukaHalamanMidtrans(urlTertundaAman);
     } catch (err) {
       if (aktifRef.current) setErrorBayar(pesanError(err));
     } finally {
+      // Selalu buka kunci dan matikan loading agar tombol dapat digunakan lagi
       kunciBayarRef.current = false;
       if (aktifRef.current) setSedangMemproses(false);
     }
   };
 
-  // Meminta backend membuat order transaksi Midtrans baru untuk fineId lalu membukanya di WebBrowser
+  /**
+   * Handler tombol "Buat transaksi baru" / "Bayar via Midtrans" / "Bayar ulang via Midtrans":
+   * 1. Guard menolak jika tagihan kosong, sudah lunas (`status === "success"`), atau `kunciBayarRef` terkunci.
+   * 2. Panggil `buatTransaksiDenda(tagihan.id)` (`src/lib/pembayaran.ts`) -> `POST /api/pembayaran/buat`
+   *    (`backend/api/pembayaran/buat.ts`) untuk membuat order Midtrans Snap Sandbox baru & menulis `payments`.
+   * 3. Validasi `redirectUrl` lewat `urlPembayaranAman()` (wajib HTTPS).
+   * 4. Panggil `bukaHalamanMidtrans(urlAman)` untuk membuka halaman Snap di `expo-web-browser`.
+   */
   const mulaiPembayaranBaru = async () => {
+    // Guard: hentikan jika tagihan tidak valid, sudah lunas, atau proses bayar sedang terkunci
     if (!tagihan?.id || tagihan.status === "success" || kunciBayarRef.current) return;
+    // Kunci aksi pembayaran & reset banner pesan sebelum memanggil backend
     kunciBayarRef.current = true;
     setSedangMemproses(true);
     setErrorBayar(null);
     setInfoBayar(null);
     try {
+      // Langkah 1: minta backend membuat transaksi Midtrans Snap baru (Server Key aman di server Vercel)
       const hasil = await buatTransaksiDenda(tagihan.id);
+      // Langkah 2: validasi bahwa URL redirect dari server benar-benar HTTPS yang aman
       const urlAman = urlPembayaranAman(hasil.redirectUrl);
       if (!urlAman) {
         throw new Error("Tautan pembayaran Midtrans dari server tidak valid.");
       }
+      // Langkah 3: buka halaman checkout Midtrans Snap di browser in-app
       await bukaHalamanMidtrans(urlAman);
     } catch (err) {
       if (aktifRef.current) setErrorBayar(pesanError(err));
     } finally {
+      // Selalu lepas kunci mutex dan reset loading pada blok finally
       kunciBayarRef.current = false;
       if (aktifRef.current) setSedangMemproses(false);
     }
   };
 
+  // Guard 1: tampilkan indikator loading selama proses pemeriksaan sesi Firebase Auth berlangsung
   if (loadingAuth) {
     return (
       <SafeAreaView style={styles.page} edges={["top"]}>
@@ -144,6 +193,7 @@ export default function DetailDendaPraktikanScreen() {
     );
   }
 
+  // Guard 2: tolak akses jika belum login atau peran bukan `PRAKTIKAN`
   if (!user || role !== "PRAKTIKAN" || !user.uid) {
     return (
       <SafeAreaView style={styles.page} edges={["top"]}>
@@ -152,7 +202,7 @@ export default function DetailDendaPraktikanScreen() {
             title={!user ? "Belum masuk" : "Akses tidak tersedia"}
             description="Rincian tagihan ini hanya tersedia untuk akun praktikan."
           />
-          {/* Mengarahkan kembali ke halaman masuk (/) bila peran tidak sesuai */}
+          {/* Link navigasi: mengarahkan kembali ke halaman awal/masuk (`/`) */}
           <Link href="/" replace asChild>
             <TouchableOpacity style={styles.primaryButton} accessibilityRole="link">
               <Text style={styles.primaryButtonText}>
@@ -165,13 +215,14 @@ export default function DetailDendaPraktikanScreen() {
     );
   }
 
+  // Memetakan status tagihan (`pending` / `success` / `failed`) ke label & properti UI
   const infoStatus = tagihan ? infoStatusTagihan(tagihan.status) : null;
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
-          {/* Tombol kembali menuju daftar tagihan denda (/praktikan/denda) */}
+          {/* Link tombol kembali: mengganti rute menuju daftar tagihan denda (`/praktikan/denda`) */}
           <Link href="/praktikan/denda" replace asChild>
             <TouchableOpacity
               style={styles.backCircle}
@@ -186,6 +237,7 @@ export default function DetailDendaPraktikanScreen() {
           </Text>
         </View>
 
+        {/* Peringatan saat snapshot Firestore sementara dibaca dari cache lokal perangkat (offline) */}
         {dariCache && !error ? (
           <Text style={styles.cacheNotice}>
             Menampilkan data tersimpan di perangkat. Status terbaru akan dimuat saat terhubung ke server.
@@ -195,7 +247,7 @@ export default function DetailDendaPraktikanScreen() {
         {error ? (
           <View style={styles.feedback}>
             <ErrorBanner message={error} />
-            {/* Aksi memuat ulang data tagihan & transaksi jika gagal */}
+            {/* Tombol Coba lagi: memanggil `cobaLagi()` dari `useTagihanPraktikan` untuk menyambung ulang listener Firestore */}
             <TouchableOpacity
               onPress={cobaLagi}
               style={styles.secondaryButton}
@@ -205,14 +257,18 @@ export default function DetailDendaPraktikanScreen() {
             </TouchableOpacity>
           </View>
         ) : loading ? (
+          /* Status memuat selama snapshot awal Firestore belum diterima */
           <Loading label="Memuat rincian tagihan..." />
         ) : !tagihan || !infoStatus ? (
+          /* Guard isolasi kepemilikan data: jika `fineId` tidak ada atau milik akun praktikan lain,
+             `mapTagihan.get(id)` bernilai `undefined` (karena query dibatasi `where("uid", "==", uid)`)
+             sehingga mencegah praktikan mengintip tagihan milik orang lain. */
           <View style={styles.feedback}>
             <Empty
               title="Tagihan tidak ditemukan"
               description="Tagihan denda tidak tersedia atau bukan milik akunmu."
             />
-            {/* Kembali ke daftar tagihan (/praktikan/denda) bila fineId tidak ditemukan */}
+            {/* Link navigasi kembali ke daftar tagihan (`/praktikan/denda`) bila `fineId` tidak ditemukan */}
             <Link href="/praktikan/denda" replace asChild>
               <TouchableOpacity style={styles.secondaryButton} accessibilityRole="link">
                 <Text style={styles.secondaryButtonText}>Kembali ke daftar tagihan</Text>
@@ -221,6 +277,7 @@ export default function DetailDendaPraktikanScreen() {
           </View>
         ) : (
           <>
+            {/* Kartu informasi utama rincian tagihan denda */}
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <Text style={styles.eyebrow}>TAGIHAN DENDA</Text>
@@ -252,6 +309,7 @@ export default function DetailDendaPraktikanScreen() {
                     {formatWaktuPembayaran(tagihan.dibuatPada)}
                   </Text>
                 </View>
+                {/* Baris Waktu lunas hanya muncul apabila tagihan sudah berstatus `success` */}
                 {tagihan.status === "success" ? (
                   <View style={styles.metaRow}>
                     <Text style={styles.metaLabel}>Waktu lunas</Text>
@@ -260,6 +318,7 @@ export default function DetailDendaPraktikanScreen() {
                     </Text>
                   </View>
                 ) : null}
+                {/* Menampilkan Order ID Midtrans terakhir (diringkas agar rapi 1 baris) jika pernah dibuat */}
                 {tagihan.orderIdTerakhir ? (
                   <View style={styles.metaRow}>
                     <Text style={styles.metaLabel}>Order terakhir</Text>
@@ -270,6 +329,7 @@ export default function DetailDendaPraktikanScreen() {
                 ) : null}
               </View>
 
+              {/* Catatan aturan bisnis SRS: denda keterlambatan tidak mengubah status kehadiran */}
               <View style={styles.noteBox}>
                 <Text style={styles.noteText}>
                   Denda tidak mempengaruhi status kehadiran
@@ -277,18 +337,22 @@ export default function DetailDendaPraktikanScreen() {
               </View>
             </View>
 
+            {/* Banner error bila aksi pembayaran gagal */}
             {errorBayar ? <ErrorBanner message={errorBayar} /> : null}
 
+            {/* Kotak informasi sinkronisasi webhook pasca menutup browser Midtrans */}
             {infoBayar ? (
               <View accessibilityLiveRegion="polite" style={styles.infoBox}>
                 <Text style={styles.infoText}>{infoBayar}</Text>
               </View>
             ) : null}
 
+            {/* Guard status lunas (`tagihan.status === "success"`): menyembunyikan seluruh tombol bayar
+                untuk mencegah pembayaran ganda, dan menggantinya dengan kartu lunas + pintasan riwayat */}
             {tagihan.status === "success" ? (
               <View style={styles.successCard}>
                 <Text style={styles.successTitle}>Tagihan sudah lunas</Text>
-                {/* Navigasi menuju halaman riwayat seluruh pembayaran (/praktikan/pembayaran) */}
+                {/* Link navigasi: membuka layar riwayat seluruh transaksi pembayaran (`/praktikan/pembayaran`, SRS-23) */}
                 <Link href="/praktikan/pembayaran" asChild>
                   <TouchableOpacity
                     accessibilityRole="link"
@@ -300,10 +364,11 @@ export default function DetailDendaPraktikanScreen() {
                 </Link>
               </View>
             ) : (
-              /* Panel aksi pembayaran Midtrans: lanjutkan order pending atau buat transaksi baru */
+              /* Panel aksi pembayaran Midtrans untuk tagihan belum lunas (`pending` atau `failed`) */
               <View style={styles.actionCard}>
                 {urlTertundaAman ? (
                   <>
+                    {/* Tombol Lanjutkan pembayaran Midtrans: memanggil `lanjutkanTransaksiTertunda()` untuk membuka ulang URL Snap pending */}
                     <TouchableOpacity
                       accessibilityRole="button"
                       accessibilityState={{ disabled: sedangMemproses }}
@@ -326,6 +391,7 @@ export default function DetailDendaPraktikanScreen() {
                         </Text>
                       )}
                     </TouchableOpacity>
+                    {/* Tombol Buat transaksi baru: memanggil `mulaiPembayaranBaru()` -> `buatTransaksiDenda()` -> `POST /api/pembayaran/buat` */}
                     <TouchableOpacity
                       accessibilityRole="button"
                       accessibilityState={{ disabled: sedangMemproses }}
@@ -341,6 +407,7 @@ export default function DetailDendaPraktikanScreen() {
                     </TouchableOpacity>
                   </>
                 ) : (
+                  /* Tombol Bayar / Bayar ulang via Midtrans: memanggil `mulaiPembayaranBaru()` untuk membuat order Snap baru via backend */
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityState={{ disabled: sedangMemproses }}
@@ -372,12 +439,14 @@ export default function DetailDendaPraktikanScreen() {
               </View>
             )}
 
+            {/* Daftar riwayat percobaan transaksi pembayaran (`payments`) yang terhubung dengan `fineId` ini */}
             {riwayatTagihan.length > 0 ? (
               <View style={styles.historySection}>
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
                   Riwayat transaksi tagihan ini
                 </Text>
                 {riwayatTagihan.map((trx) => (
+                  /* `tampilTautanTagihan={false}` karena pengguna sudah berada di layar rincian tagihan yang bersangkutan */
                   <KartuRiwayatPembayaran
                     key={trx.orderId}
                     transaksi={trx}

@@ -1,8 +1,23 @@
 /*
- * Layout root Expo Router (src/app/_layout.tsx) yang membungkus seluruh aplikasi dengan AuthProvider.
- * Menjalankan RouteGuard untuk mengarahkan pengguna berdasarkan status login dan peran aktif
- * (`/login`, `/pilih-peran`, `/aslab`, `/asisten`, `/praktikan`, `/peta`), serta mendengarkan
- * notifikasi push FCM (`src/lib/notifikasi.ts`) untuk menampilkan banner dan deep-link ke rute tujuan.
+ * ============================================================================
+ * src/app/_layout.tsx — Root Layout, Penjaga Rute Global (RouteGuard), & Handler Push Notification
+ * ============================================================================
+ * Peran utama:
+ *   1. Membungkus seluruh pohon navigasi Expo Router dengan `AuthProvider` (`src/context/AuthContext.tsx`).
+ *   2. Menjalankan `RouteGuard` yang menyinkronkan status login Firebase Auth dan peran aktif
+ *      (`ASLAB`, `ASISTEN`, `PRAKTIKAN`) agar pengguna hanya dapat mengakses rute yang sesuai haknya:
+ *      `/login`, `/register`, `/pilih-peran`, `/peta`, `/aslab/*`, `/asisten/*`, dan `/praktikan/*`.
+ *   3. Menangani seluruh 3 siklus hidup Push Notification FCM (`src/lib/notifikasi.ts`, SRS-14):
+ *      - Foreground: menampilkan banner melayang (floating alert) yang dapat diketuk untuk navigasi.
+ *      - Background: menangkap ketukan notifikasi dari panel notifikasi sistem dan mengarahkan ke rute target.
+ *      - Quit (cold start): membaca notifikasi pembuka aplikasi via `ambilNotifikasiAwal()` dan menavigasi
+ *        setelah sesi autentikasi siap.
+ *
+ * Alur terhubung:
+ *   - Membaca status user & peran aktif dari `useAuth()` (`src/context/AuthContext.tsx`).
+ *   - Menerima payload notifikasi FCM dari `src/lib/notifikasi.ts` dan memvalidasi keamanan rutenya
+ *     melalui whitelist regex `ambilRuteNotifikasi()` di `src/utils/aktivitasLab.ts`.
+ *   - Menavigasi ke layar tujuan menggunakan Expo Router (`router.replace` / `router.push`).
  */
 import { Stack, usePathname, useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,51 +28,85 @@ import { ambilNotifikasiAwal, dengarkanNotifikasi } from "../lib/notifikasi";
 import { radius, warna } from "../theme";
 import { ambilRuteNotifikasi } from "../utils/aktivitasLab";
 
+/** Struktur data banner notifikasi melayang yang ditampilkan saat push masuk dalam kondisi foreground. */
 interface BannerNotifikasi {
   judul: string;
   isi: string;
+  /** Rute internal Expo Router yang sudah lolos validasi whitelist, atau `null` jika tidak memiliki tujuan navigasi. */
   rute: string | null;
 }
 
-// Penjaga rute global yang sinkron dengan status autentikasi, peran aktif, dan notifikasi masuk.
+/**
+ * Penjaga rute global (RouteGuard) yang menjaga isolasi akses antar-peran
+ * (`ASLAB`, `ASISTEN`, `PRAKTIKAN`) serta menghubungkan deep-link dari push notification FCM.
+ */
 function RouteGuard() {
+  // Ambil profil user tersinkron, peran aktif saat ini, status pemuatan auth, dan aksi ganti peran aktif.
   const { user, role, loading, pilihPeran } = useAuth();
+  // Pathname aktif di Expo Router (mis. "/login", "/praktikan/presensi/abc", "/asisten").
   const pathname = usePathname();
   const router = useRouter();
+  // Inset safe-area (notch / status bar) agar banner notifikasi tidak tertutup bagian atas layar.
   const insets = useSafeAreaInsets();
+  // State banner foreground; bernilai `null` saat tersembunyi dan berisi data notif saat ditampilkan.
   const [banner, setBanner] = useState<BannerNotifikasi | null>(null);
+  // Ref penyimpan sementara rute deep-link notifikasi apabila notif diketuk sebelum proses auth/peran selesai dimuat.
   const ruteNotifTertundaRef = useRef<string | null>(null);
+  // Ref penjaga agar `ambilNotifikasiAwal()` (kondisi quit/cold start) hanya diproses tepat satu kali per siklus hidup aplikasi.
   const initialHandledRef = useRef(false);
 
+  // Pengelompokan rute publik/bersama untuk memudahkan evaluasi guard akses di bawah.
   const isAuthRoute = pathname === "/login" || pathname === "/register";
   const isRoleRoute = pathname === "/pilih-peran";
   const isSharedRoute = pathname.startsWith("/peta");
 
-  // Menyesuaikan peran aktif bila diperlukan lalu menavigasi ke rute target notifikasi via router.push.
+  /**
+   * Membuka rute tujuan dari push notification setelah memverifikasi hak peran pengguna.
+   * - Jika target mengarah ke `/aslab/*`: hanya diizinkan untuk akun dengan `user.role === "ASLAB"`.
+   * - Jika target mengarah ke `/asisten/*`: hanya diizinkan untuk akun dengan `user.role === "ASISTEN"`.
+   * - Jika target mengarah ke `/praktikan/*`: diizinkan untuk `PRAKTIKAN` maupun `ASISTEN` yang sedang
+   *   mengikuti kelas sebagai praktikan (ditolak untuk `ASLAB`), lalu peran aktif otomatis dialihkan
+   *   via `pilihPeran(...)` sebelum memanggil `router.push(target)`.
+   */
   const bukaRuteNotifikasi = useCallback(
     (target: string) => {
       if (target.startsWith("/aslab")) {
+        // Blokir jika akun bukan ASLAB; jika ASLAB tapi sedang tidak di mode ASLAB, aktifkan peran ASLAB dulu.
         if (user?.role !== "ASLAB") return;
         if (role !== "ASLAB") pilihPeran("ASLAB");
       } else if (target.startsWith("/asisten")) {
+        // Blokir jika akun bukan ASISTEN; pastikan mode peran aktif disetel ke ASISTEN sebelum berpindah layar.
         if (user?.role !== "ASISTEN") return;
         if (role !== "ASISTEN") pilihPeran("ASISTEN");
       } else if (target.startsWith("/praktikan")) {
+        // Akun ASLAB tidak memiliki layar praktikan; akun PRAKTIKAN/ASISTEN otomatis beralih ke mode PRAKTIKAN.
         if (user?.role === "ASLAB") return;
         if (role !== "PRAKTIKAN") pilihPeran("PRAKTIKAN");
       }
+      // Arahkan ke layar tujuan (mis. `/praktikan/presensi/[sessionId]`, `/praktikan/denda`, atau `/asisten/izin/[id]`).
       router.push(target as Href);
     },
     [pilihPeran, role, router, user?.role],
   );
 
-  // Mengamankan rute: paksa ke /login jika belum masuk, ke /pilih-peran pasca-login, atau ke beranda peran yang sesuai.
+  /**
+   * Effect 1 — Guard Autentikasi & Isolasi Peran Global:
+   * Dijalankan setiap kali status `loading`, `user`, `role`, atau `pathname` berubah.
+   * Memastikan pengguna selalu berada di zona rute yang sah dan memproses antrean deep-link tertunda.
+   */
   useEffect(() => {
+    // 1. Tahan seluruh keputusan redirect selama status Firebase Auth & profil Firestore masih dimuat.
     if (loading) return;
+
+    // 2. Guard belum login: pengguna anonim yang mencoba masuk rute privat langsung dipaksa ke `/login` (`src/app/login.tsx`).
     if (!user && !isAuthRoute) {
       router.replace("/login");
       return;
     }
+
+    // 3. Guard pasca-login di layar auth (`/login` atau `/register`):
+    //    Jika ada deep-link notifikasi yang menunggu, langsung buka targetnya;
+    //    jika tidak ada, arahkan ke `/pilih-peran` (`src/app/pilih-peran.tsx`).
     if (user && role && isAuthRoute) {
       const target = ruteNotifTertundaRef.current;
       if (target) {
@@ -68,21 +117,31 @@ function RouteGuard() {
       router.replace("/pilih-peran");
       return;
     }
+
+    // 4. Proses rute notifikasi tertunda (mis. dari kondisi quit/cold start) begitu `user` dan `role` sudah tersedia.
     if (user && role && ruteNotifTertundaRef.current) {
       const target = ruteNotifTertundaRef.current;
       ruteNotifTertundaRef.current = null;
       bukaRuteNotifikasi(target);
       return;
     }
+
+    // 5. Rute bersama (`/pilih-peran` dan `/peta/*`) boleh diakses oleh semua peran yang sudah login.
     if (isRoleRoute || isSharedRoute) return;
+
+    // 6. Guard peran ASLAB: cegah akses ke layar `/asisten/*` atau `/praktikan/*`, paksa kembali ke `/aslab` (`src/app/aslab/index.tsx`).
     if (user && role === "ASLAB" && (pathname.startsWith("/asisten") || pathname.startsWith("/praktikan"))) {
       router.replace("/aslab" as Href);
       return;
     }
+
+    // 7. Guard peran ASISTEN: cegah akses ke layar `/aslab/*` atau `/praktikan/*`, paksa kembali ke `/asisten` (`src/app/asisten/index.tsx`).
     if (user && role === "ASISTEN" && (pathname.startsWith("/aslab") || pathname.startsWith("/praktikan"))) {
       router.replace("/asisten");
       return;
     }
+
+    // 8. Guard peran PRAKTIKAN: cegah akses ke layar `/aslab/*` atau `/asisten/*`, paksa kembali ke `/praktikan` (`src/app/praktikan/index.tsx`).
     if (user && role === "PRAKTIKAN" && (pathname.startsWith("/aslab") || pathname.startsWith("/asisten"))) {
       router.replace("/praktikan");
     }
@@ -98,10 +157,19 @@ function RouteGuard() {
     user,
   ]);
 
-  // SRS-14: Tangani notifikasi masuk (foreground), ketuk dari background, dan ketuk dari keadaan tertutup (quit).
+  /**
+   * Effect 2 — Listener Push Notification FCM untuk 3 Kondisi Aplikasi (SRS-14):
+   * Hanya aktif setelah pengguna login (`user?.uid` tersedia).
+   *   1. Foreground (`onMessage`): aplikasi sedang terbuka -> tampilkan floating banner di bagian atas layar.
+   *   2. Background (`onNotificationOpenedApp`): pengguna mengetuk notif dari background -> navigasi langsung atau tunda.
+   *   3. Quit / Cold Start (`getInitialNotification`): aplikasi dibuka dari kondisi mati total lewat notif -> proses sekali.
+   */
   useEffect(() => {
+    // Jangan pasang listener notifikasi sebelum pengguna terautentikasi.
     if (!user?.uid) return;
 
+    // Helper penjadwalan navigasi: langsung buka jika sesi auth & peran sudah siap di luar layar login,
+    // atau simpan ke `ruteNotifTertundaRef` agar dieksekusi oleh Effect 1 sesaat setelah auth selesai.
     const jadwalkanNavigasiNotifikasi = (rute: string | null) => {
       if (!rute) return;
       if (!loading && role && !isAuthRoute) {
@@ -111,19 +179,25 @@ function RouteGuard() {
       }
     };
 
+    // Pasang listener FCM foreground & background melalui `src/lib/notifikasi.ts`.
     const berhenti = dengarkanNotifikasi(
+      // [KONDISI 1: FOREGROUND] Push tiba saat pengguna sedang aktif membuka aplikasi -> tampilkan banner in-app.
       (pesan) => {
         const judul = pesan.notification?.title?.trim() || "Pemberitahuan HadirLab";
         const isi = pesan.notification?.body?.trim() || "Ada pembaruan kegiatan praktikum.";
+        // Validasi rute dari `pesan.data.route` terhadap whitelist di `src/utils/aktivitasLab.ts`.
         const rute = ambilRuteNotifikasi(pesan);
         setBanner({ judul, isi, rute });
       },
+      // [KONDISI 2: BACKGROUND] Aplikasi berada di latar belakang lalu dibuka via ketukan notifikasi -> jadwalkan deep-link.
       (pesan) => {
         const rute = ambilRuteNotifikasi(pesan);
         jadwalkanNavigasiNotifikasi(rute);
       },
     );
 
+    // [KONDISI 3: QUIT / COLD START] Cek apakah aplikasi diluncurkan dari keadaan tertutup penuh oleh ketukan notifikasi.
+    // Dibatasi `initialHandledRef` agar hanya dieksekusi sekali dan tidak terpicu ulang saat re-render.
     if (!initialHandledRef.current) {
       initialHandledRef.current = true;
       void ambilNotifikasiAwal()
@@ -134,24 +208,28 @@ function RouteGuard() {
         .catch(() => {});
     }
 
+    // Bersihkan listener FCM saat efek di-unmount atau dependensi berubah.
     return berhenti;
   }, [bukaRuteNotifikasi, isAuthRoute, loading, role, user?.uid]);
 
+  // Tahan render pohon layar sementara auth memuat atau redirect sedang berjalan untuk mencegah kedipan (flash) layar ilegal.
   if (loading || (!user && !isAuthRoute) || (user && role && isAuthRoute)) {
     return null;
   }
 
   return (
     <View style={styles.root}>
+      {/* Navigator utama Expo Router yang merender seluruh rute di bawah `src/app/` tanpa header native default */}
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: warna.latar } }}
       />
-      {/* Banner notifikasi foreground: mengetuk kartu akan membuka rute target via bukaRuteNotifikasi */}
+      {/* Overlay banner notifikasi foreground: mengetuk kartu akan menutup banner lalu menavigasi ke `banner.rute` via `bukaRuteNotifikasi` */}
       {banner ? (
         <View
           accessibilityRole="alert"
           style={[styles.bannerWrap, { top: Math.max(insets.top, 12) + 8 }]}
         >
+          {/* Area ketuk utama banner: navigasi ke layar target notifikasi (mis. `/praktikan/presensi/[sessionId]` atau `/praktikan/denda`) */}
           <Pressable
             style={styles.bannerCard}
             onPress={() => {
@@ -169,6 +247,7 @@ function RouteGuard() {
                 <Text style={styles.bannerHint}>Ketuk untuk membuka</Text>
               ) : null}
             </View>
+            {/* Tombol tutup (✕): menyembunyikan banner notifikasi tanpa berpindah layar */}
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Tutup pemberitahuan"
@@ -184,7 +263,11 @@ function RouteGuard() {
   );
 }
 
-// Komponen root yang menyediakan AuthContext untuk seluruh layar di bawah RouteGuard.
+/**
+ * Komponen root aplikasi Expo Router (`src/app/_layout.tsx`).
+ * Menyediakan `AuthContext` (`AuthProvider`) di tingkat paling atas agar `RouteGuard`
+ * dan seluruh layar di bawahnya dapat mengakses state login, profil Firestore, dan peran aktif.
+ */
 export default function RootLayout() {
   return (
     <AuthProvider>
