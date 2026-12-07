@@ -129,6 +129,7 @@ export function RekapPresensi({
                         {presensi.nim?.trim() || "NIM belum tersedia"} ·{" "}
                         {formatWaktuPresensi(presensi.waktu)}
                       </Text>
+                      {/* Tampilkan jarak mahasiswa ke lab kalau datanya ada, supaya aman juga untuk catatan presensi lama */}
                       {typeof presensi.jarakMeter === "number" &&
                       Number.isFinite(presensi.jarakMeter) ? (
                         <Text style={styles.location}>

@@ -73,9 +73,11 @@ export function hitungRekapPresensi(
 export function formatJarakPresensi(
   jarakMeter: number | null | undefined,
 ): string {
+  // Kalau data presensi lama belum punya jarak atau angkanya tidak valid, kosongkan saja
   if (jarakMeter == null || !Number.isFinite(jarakMeter) || jarakMeter < 0) {
     return "";
   }
+  // Kalau jaraknya 1000 meter ke atas ubah ke "km", kalau di bawah itu tampilkan dalam "m"
   if (jarakMeter >= 1000) {
     return `${(jarakMeter / 1000).toFixed(2).replace(".", ",")} km`;
   }
