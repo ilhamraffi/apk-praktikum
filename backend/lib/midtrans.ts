@@ -1,12 +1,16 @@
 // backend/lib/midtrans.ts
-// Peran: Modul klien & utilitas integrasi Midtrans Snap Sandbox/Production, pembatalan transaksi pending,
-// verifikasi signature SHA-512 webhook, pemetaan status, dan renderer HTML halaman finish pembayaran.
-// Alur terhubung: Diimpor oleh endpoint `backend/api/pembayaran/buat.ts`, `backend/api/pembayaran/selesai.ts`,
-// dan `backend/api/midtrans/webhook.ts`. `MIDTRANS_SERVER_KEY` hanya dibaca dari environment variable server.
+// Peran: Modul klien HTTP & utilitas keamanan integrasi Midtrans Snap (Sandbox/Production), pembatalan transaksi Core API v2,
+// verifikasi signature SHA-512 webhook, pemetaan status pembayaran, penentuan URL finish publik, dan renderer HTML halaman finish.
+// Alur terhubung:
+// - Diimpor oleh: `backend/api/pembayaran/buat.ts` (inisiasi Snap & cancel order lama), `backend/api/pembayaran/selesai.ts` (render HTML finish),
+//   dan `backend/api/midtrans/webhook.ts` (verifikasi signature, pemetaan status, dan cancel order ganda).
+// - Keamanan rahasia: `MIDTRANS_SERVER_KEY` dan `MIDTRANS_SIGNATURE_SECRET_KEY` HANYA dibaca dari environment variable server Vercel (tidak pernah bocor ke APK klien).
 import crypto from "node:crypto";
 
+// Status pembayaran terstandar milik aplikasi HadirLab yang disimpan di koleksi Firestore `payments` dan `fines`.
 export type StatusPembayaran = "pending" | "success" | "failed";
 
+// Bentuk payload mentah HTTP Notification Webhook yang dikirim server Midtrans ke `POST /api/midtrans/webhook`.
 export interface PayloadWebhookMidtrans {
   order_id?: unknown;
   status_code?: unknown;
@@ -19,6 +23,7 @@ export interface PayloadWebhookMidtrans {
   transaction_time?: unknown;
 }
 
+// Input terstruktur untuk memanggil `buatTransaksiSnapMidtrans` dari `backend/api/pembayaran/buat.ts`.
 export interface PermintaanSnapMidtrans {
   orderId: string;
   grossAmount: number;
@@ -30,17 +35,20 @@ export interface PermintaanSnapMidtrans {
   finishUrl?: string;
 }
 
+// Output dari Midtrans Snap API yang dikembalikan ke klien untuk membuka halaman checkout WebBrowser.
 export interface HasilSnapMidtrans {
   token: string;
   redirectUrl: string;
 }
 
+// Subset header HTTP request Vercel yang dipakai mendeteksi host publik secara dinamis untuk `callbacks.finish`.
 export interface HeaderPermintaanHttp {
   host?: string | string[];
   "x-forwarded-host"?: string | string[];
   "x-forwarded-proto"?: string | string[];
 }
 
+// Opsi tampilan halaman HTML konfirmasi pada `GET /api/pembayaran/selesai`.
 export interface OpsiHalamanSelesaiPembayaran {
   orderId?: unknown;
   transactionStatus?: unknown;
@@ -48,9 +56,13 @@ export interface OpsiHalamanSelesaiPembayaran {
   appScheme?: string;
 }
 
-/** Membaca `MIDTRANS_SERVER_KEY` dari env server untuk Basic Auth ke API Snap & Core Midtrans. */
+/**
+ * Membaca `MIDTRANS_SERVER_KEY` dari environment variable server untuk autentikasi HTTP Basic Auth
+ * ke Midtrans Snap API (`/snap/v1/transactions`) dan Midtrans Core API (`/v2/{order_id}/cancel`).
+ */
 export function ambilServerKeyMidtrans(): string {
   const key = process.env.MIDTRANS_SERVER_KEY?.trim();
+  // Validasi konfigurasi: jika env belum diisi di Vercel, lempar Error eksplisit agar mudah didiagnosis.
   if (!key) {
     throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi di server.");
   }
@@ -58,22 +70,25 @@ export function ambilServerKeyMidtrans(): string {
 }
 
 /**
- * Mengambil daftar kunci rahasia untuk memverifikasi `signature_key` webhook Midtrans.
- * Mendukung sistem Multiple Server Keys terbaru (`MIDTRANS_SIGNATURE_SECRET_KEY`),
- * rotasi kunci (`MIDTRANS_SIGNATURE_SECRET_KEY_LAMA`), serta fallback akun lama (`MIDTRANS_SERVER_KEY`).
+ * Mengambil daftar kunci rahasia untuk memverifikasi `signature_key` pada `backend/api/midtrans/webhook.ts`.
+ * Mendukung skema Multiple Server Keys Midtrans terbaru (`MIDTRANS_SIGNATURE_SECRET_KEY`),
+ * masa transisi rotasi kunci tanpa downtime (`MIDTRANS_SIGNATURE_SECRET_KEY_LAMA`), serta fallback akun lama (`MIDTRANS_SERVER_KEY`).
  */
 export function ambilDaftarKunciSignatureMidtrans(): string[] {
+  // Kumpulkan semua kandidat env kunci dalam urutan prioritas.
   const kandidat = [
     process.env.MIDTRANS_SIGNATURE_SECRET_KEY?.trim(),
     process.env.MIDTRANS_SIGNATURE_SECRET_KEY_LAMA?.trim(),
     process.env.MIDTRANS_SERVER_KEY?.trim(),
   ];
+  // Deduplikasi agar setiap kunci unik hanya diuji satu kali saat verifikasi SHA-512.
   const unik: string[] = [];
   for (const nilai of kandidat) {
     if (nilai && !unik.includes(nilai)) {
       unik.push(nilai);
     }
   }
+  // Validasi konfigurasi: minimal harus ada 1 kunci valid agar webhook bisa diverifikasi.
   if (unik.length === 0) {
     throw new Error(
       "MIDTRANS_SIGNATURE_SECRET_KEY atau MIDTRANS_SERVER_KEY belum dikonfigurasi di server.",
@@ -82,7 +97,7 @@ export function ambilDaftarKunciSignatureMidtrans(): string[] {
   return unik;
 }
 
-/** Mengembalikan endpoint URL Midtrans Snap (Production vs Sandbox sesuai `MIDTRANS_IS_PRODUCTION`). */
+/** Mengembalikan URL endpoint Midtrans Snap API (`Production` jika `MIDTRANS_IS_PRODUCTION === "true"`, selain itu `Sandbox`). */
 export function ambilUrlSnapMidtrans(): string {
   const isProd = process.env.MIDTRANS_IS_PRODUCTION === "true";
   return isProd
@@ -90,7 +105,7 @@ export function ambilUrlSnapMidtrans(): string {
     : "https://app.sandbox.midtrans.com/snap/v1/transactions";
 }
 
-/** Mengembalikan base URL Midtrans Core API v2 untuk operasi pembatalan transaksi (`/v2/{order_id}/cancel`). */
+/** Mengembalikan base URL Midtrans Core API v2 (`Production` vs `Sandbox`) untuk endpoint pembatalan `/v2/{order_id}/cancel`. */
 export function ambilUrlApiMidtrans(): string {
   const isProd = process.env.MIDTRANS_IS_PRODUCTION === "true";
   return isProd
@@ -98,7 +113,7 @@ export function ambilUrlApiMidtrans(): string {
     : "https://api.sandbox.midtrans.com";
 }
 
-// Mengambil nilai pertama dari header HTTP (menangani header multi-nilai dipisahkan koma atau array).
+// Helper internal: mengambil nilai pertama dari header HTTP (menangani header proxy multi-nilai yang dipisahkan koma atau array).
 function ambilHeaderPertama(nilai: string | string[] | undefined): string {
   if (typeof nilai === "string") return nilai.split(",")[0]?.trim() ?? "";
   if (Array.isArray(nilai) && typeof nilai[0] === "string") {
@@ -107,14 +122,17 @@ function ambilHeaderPertama(nilai: string | string[] | undefined): string {
   return "";
 }
 
-// Memastikan URL callback HTTPS publik valid (bukan localhost/127.0.0.1) dan panjangnya <= 255 karakter.
+// Helper internal: memvalidasi agar URL `callbacks.finish` benar-benar HTTPS publik, panjang <= 255 karakter (batas Midtrans),
+// dan bukan `localhost`/`127.0.0.1` agar tidak ditolak oleh Midtrans Snap API.
 function validasiUrlHttpsAman(url: string | undefined): string | undefined {
   if (!url) return undefined;
   const bersih = url.trim();
   if (!bersih || bersih.length > 255) return undefined;
   try {
     const parsed = new URL(bersih);
+    // Wajib HTTPS agar aman dan memenuhi syarat redirect callback Midtrans.
     if (parsed.protocol !== "https:") return undefined;
+    // Tolak host lokal karena tidak dapat diakses dari halaman redirect publik Midtrans.
     if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
       return undefined;
     }
@@ -126,20 +144,24 @@ function validasiUrlHttpsAman(url: string | undefined): string | undefined {
 
 /**
  * Menentukan URL publik `callbacks.finish` untuk Midtrans Snap agar tombol
- * "Return to merchant's page" diarahkan ke halaman konfirmasi HadirLab (bukan example.com).
+ * "Return to merchant's page" diarahkan ke `GET /api/pembayaran/selesai` (`backend/api/pembayaran/selesai.ts`), bukan halaman default example.com.
+ * Menerapkan 4 tingkat fallback (env eksplisit -> env backend -> header host request -> domain produksi Vercel).
  */
 export function ambilUrlFinishPembayaran(
   headers?: HeaderPermintaanHttp,
 ): string | undefined {
+  // Prioritas 1: URL finish eksplisit dari env `MIDTRANS_FINISH_URL`.
   const dariEnvFinish = validasiUrlHttpsAman(process.env.MIDTRANS_FINISH_URL);
   if (dariEnvFinish) return dariEnvFinish;
 
+  // Prioritas 2: Ambil origin dari `BACKEND_PUBLIC_URL` lalu gabungkan dengan path `/api/pembayaran/selesai`.
   const dariEnvBackend = validasiUrlHttpsAman(process.env.BACKEND_PUBLIC_URL);
   if (dariEnvBackend) {
     const origin = new URL(dariEnvBackend).origin;
     return validasiUrlHttpsAman(`${origin}/api/pembayaran/selesai`);
   }
 
+  // Prioritas 3: Deteksi otomatis dari header `x-forwarded-host` atau `host` (hanya terima karakter hostname/port aman).
   const hostHeader =
     ambilHeaderPertama(headers?.["x-forwarded-host"]) ||
     ambilHeaderPertama(headers?.host);
@@ -148,6 +170,7 @@ export function ambilUrlFinishPembayaran(
     if (kandidat) return kandidat;
   }
 
+  // Prioritas 4: Fallback ke env bawaan Vercel `VERCEL_PROJECT_PRODUCTION_URL`.
   const prodHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
   if (prodHost && /^[a-zA-Z0-9.-]+(?::\d+)?$/.test(prodHost)) {
     return validasiUrlHttpsAman(`https://${prodHost}/api/pembayaran/selesai`);
@@ -157,14 +180,15 @@ export function ambilUrlFinishPembayaran(
 }
 
 /**
- * Verifikasi signature resmi Midtrans:
- * SHA512(order_id + status_code + gross_amount + SecretKey)
- * Mendukung 1 kunci maupun daftar kunci (Signature Secret Key + fallback Server Key).
+ * Verifikasi signature resmi Midtrans untuk `backend/api/midtrans/webhook.ts`:
+ * Rumus resmi: `SHA512(order_id + status_code + gross_amount + SecretKey)`.
+ * Mendukung 1 kunci maupun daftar kunci (Signature Secret Key baru, kunci lama rotasi, + fallback Server Key).
  */
 export function verifikasiSignatureMidtrans(
   payload: PayloadWebhookMidtrans,
   kunciAtauDaftar: string | readonly string[],
 ): boolean {
+  // Langkah 1: Pastikan keempat field wajib pembentuk signature hadir dan bertipe string; jika kurang satu saja, langsung tolak (`false`).
   if (
     typeof payload.order_id !== "string" ||
     typeof payload.status_code !== "string" ||
@@ -174,6 +198,7 @@ export function verifikasiSignatureMidtrans(
     return false;
   }
 
+  // Langkah 2: Normalkan input kunci menjadi array string non-kosong; jika tidak ada kunci yang bisa diuji, kembalikan `false`.
   const daftarKunci = (
     typeof kunciAtauDaftar === "string" ? [kunciAtauDaftar] : kunciAtauDaftar
   )
@@ -181,9 +206,11 @@ export function verifikasiSignatureMidtrans(
     .filter(Boolean);
   if (daftarKunci.length === 0) return false;
 
+  // Langkah 3: Ubah `signature_key` masuk ke huruf kecil dan konversi menjadi Buffer UTF-8 (`bufB`) untuk perbandingan konstan.
   const signatureMasuk = payload.signature_key.trim().toLowerCase();
   const bufB = Buffer.from(signatureMasuk, "utf8");
 
+  // Langkah 4: Uji setiap kunci; hitung hash SHA-512 hex (`bufA`) dan bandingkan dengan `crypto.timingSafeEqual` untuk mencegah timing attack.
   return daftarKunci.some((kunci) => {
     const diharapkan = crypto
       .createHash("sha512")
@@ -192,26 +219,35 @@ export function verifikasiSignatureMidtrans(
       )
       .digest("hex");
     const bufA = Buffer.from(diharapkan, "utf8");
+    // `timingSafeEqual` mewajibkan panjang kedua Buffer sama persis; jika berbeda panjang, langsung `false`.
     if (bufA.length !== bufB.length) return false;
     return crypto.timingSafeEqual(bufA, bufB);
   });
 }
 
-/** Memetakan status transaksi Midtrans ke status aplikasi: pending / success / failed. */
+/**
+ * Memetakan `transaction_status` (dan `fraud_status`) dari Midtrans ke 3 status seragam aplikasi:
+ * `"pending"` | `"success"` | `"failed"`. Dipakai oleh `webhook.ts` dan `renderHalamanSelesaiPembayaran`.
+ */
 export function petakanStatusMidtrans(
   transactionStatus: unknown,
   fraudStatus?: unknown,
 ): StatusPembayaran {
+  // Jika status bukan string (hilang/korup), fallback aman ke `"pending"`.
   if (typeof transactionStatus !== "string") return "pending";
   switch (transactionStatus.toLowerCase()) {
+    // `settlement`: dana sudah benar-benar masuk/lunas.
     case "settlement":
       return "success";
+    // `capture` (kartu kredit): lunas jika lolos FDS, tetapi tetap `"pending"` bila `fraud_status === "challenge"`.
     case "capture":
       return typeof fraudStatus === "string" && fraudStatus.toLowerCase() === "challenge"
         ? "pending"
         : "success";
+    // `pending`: pembayaran masih menunggu penyelesaian oleh praktikan.
     case "pending":
       return "pending";
+    // Seluruh status gagal/batal/kedaluwarsa dipetakan ke `"failed"` agar praktikan bisa membayar ulang.
     case "deny":
     case "cancel":
     case "expire":
@@ -222,22 +258,27 @@ export function petakanStatusMidtrans(
   }
 }
 
-/** Membuat order_id aman (maks 50 karakter alfanumerik/strip/garis bawah sesuai Midtrans). */
+/**
+ * Membuat `order_id` unik yang aman untuk Midtrans (`HL-<fineIdBersih>-<timestampMs>`).
+ * Hanya menyisakan karakter alfanumerik, strip, dan garis bawah serta dipotong maksimal 50 karakter sesuai spesifikasi Midtrans.
+ */
 export function buatOrderIdMidtrans(fineId: string, nowMs = Date.now()): string {
   const bersih = fineId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24) || "FINE";
   return `HL-${bersih}-${nowMs}`.slice(0, 50);
 }
 
 /**
- * Mengirim permintaan `POST /snap/v1/transactions` ke Midtrans untuk membuat sesi pembayaran Snap
- * dan mengembalikan `{ token, redirectUrl }` yang akan dibuka praktikan di WebBrowser aplikasi.
+ * Mengirim permintaan HTTP `POST /snap/v1/transactions` ke Midtrans Snap API untuk membuat sesi checkout baru
+ * dan mengembalikan `{ token, redirectUrl }` yang akan dibuka praktikan di Expo WebBrowser (dipanggil oleh `backend/api/pembayaran/buat.ts`).
  */
 export async function buatTransaksiSnapMidtrans(
   input: PermintaanSnapMidtrans,
 ): Promise<HasilSnapMidtrans> {
+  // Langkah 1: Ambil `MIDTRANS_SERVER_KEY` dan bentuk header Basic Auth (`base64("<serverKey>:")` tanpa password sesuai dokumentasi Midtrans).
   const serverKey = ambilServerKeyMidtrans();
   const authHeader = `Basic ${Buffer.from(`${serverKey}:`).toString("base64")}`;
 
+  // Langkah 2: Validasi `finishUrl` agar pasti HTTPS publik dan susun payload JSON transaksi Snap.
   const finishUrl = validasiUrlHttpsAman(input.finishUrl);
 
   const body = {
@@ -260,6 +301,7 @@ export async function buatTransaksiSnapMidtrans(
     ...(finishUrl ? { callbacks: { finish: finishUrl } } : {}),
   };
 
+  // Langkah 3: Kirim request `POST` ke Midtrans Snap API (Sandbox atau Production dari `ambilUrlSnapMidtrans()`).
   const response = await fetch(ambilUrlSnapMidtrans(), {
     method: "POST",
     headers: {
@@ -270,12 +312,14 @@ export async function buatTransaksiSnapMidtrans(
     body: JSON.stringify(body),
   });
 
+  // Langkah 4: Parse respons JSON secara defensif dan pastikan status HTTP OK serta `token` & `redirect_url` berupa string.
   const data = (await response.json().catch(() => ({}))) as {
     token?: unknown;
     redirect_url?: unknown;
     error_messages?: unknown;
   };
 
+  // Jika Midtrans menolak transaksi (mis. server key salah / order_id duplikat), gabungkan `error_messages` dan lempar Error.
   if (!response.ok || typeof data.token !== "string" || typeof data.redirect_url !== "string") {
     const detail = Array.isArray(data.error_messages)
       ? data.error_messages.join("; ")
@@ -283,19 +327,23 @@ export async function buatTransaksiSnapMidtrans(
     throw new Error(`Midtrans gagal membuat transaksi: ${detail}`);
   }
 
+  // Langkah 5: Kembalikan pasangan `{ token, redirectUrl }` ke handler `backend/api/pembayaran/buat.ts`.
   return { token: data.token, redirectUrl: data.redirect_url };
 }
 
 /**
- * Membatalkan transaksi pending lama di Midtrans secara best-effort (POST /v2/{order_id}/cancel).
- * Tidak pernah melempar error agar tidak mengganggu pembuatan transaksi baru atau respons webhook.
+ * Membatalkan transaksi pending lama di sisi server Midtrans secara best-effort (`POST /v2/{order_id}/cancel`).
+ * Dipakai oleh `backend/api/pembayaran/buat.ts` (saat buat order baru) dan `backend/api/midtrans/webhook.ts` (saat tagihan sudah lunas).
+ * Tidak pernah melempar error agar tidak mengganggu alur utama; memakai timeout 3 detik agar latency tetap rendah.
  */
 export async function batalkanTransaksiMidtrans(orderId: string): Promise<boolean> {
+  // Validasi keamanan `orderId`: tolak string kosong atau mengandung `/` agar URL endpoint tidak termanipulasi.
   const id = orderId.trim();
   if (!id || id.includes("/")) return false;
   try {
     const serverKey = ambilServerKeyMidtrans();
     const authHeader = `Basic ${Buffer.from(`${serverKey}:`).toString("base64")}`;
+    // Kirim `POST` ke Midtrans Core API v2 untuk membatalkan `order_id` yang masih berstatus `pending`.
     const url = `${ambilUrlApiMidtrans()}/v2/${encodeURIComponent(id)}/cancel`;
     const response = await fetch(url, {
       method: "POST",
@@ -304,6 +352,7 @@ export async function batalkanTransaksiMidtrans(orderId: string): Promise<boolea
         "Content-Type": "application/json",
         Authorization: authHeader,
       },
+      // Batasi waktu tunggu maksimal 3 detik jika runtime Node mendukung `AbortSignal.timeout`.
       ...(typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
         ? { signal: AbortSignal.timeout(3000) }
         : {}),
@@ -314,7 +363,7 @@ export async function batalkanTransaksiMidtrans(orderId: string): Promise<boolea
   }
 }
 
-// Melakukan HTML-escaping terhadap teks dinamis untuk mencegah injeksi XSS pada halaman finish HTML.
+// Helper keamanan: melakukan HTML-escaping terhadap seluruh teks dinamis untuk mencegah serangan Cross-Site Scripting (XSS).
 function escapeHtml(teks: string): string {
   return teks
     .replace(/&/g, "&amp;")
@@ -324,26 +373,28 @@ function escapeHtml(teks: string): string {
     .replace(/'/g, "&#39;");
 }
 
-// Memvalidasi `order_id` dari query string agar hanya berisi karakter alfanumerik/strip/garis bawah (maks 64).
+// Helper keamanan: memvalidasi `order_id` dari query string agar hanya berisi alfanumerik/strip/garis bawah (maks 64 karakter).
 function sanitasiOrderId(nilai: unknown): string | null {
   if (typeof nilai !== "string") return null;
   const bersih = nilai.trim();
   return /^[A-Za-z0-9_-]{1,64}$/.test(bersih) ? bersih : null;
 }
 
-// Memvalidasi custom URL scheme aplikasi untuk deep-link balik ke HadirLab (default `myapp`).
+// Helper keamanan: memvalidasi custom URL scheme aplikasi sesuai RFC (huruf awal, maks 32 karakter); fallback default `"myapp"`.
 function sanitasiSchemeAplikasi(nilai: string | undefined): string {
   const bersih = nilai?.trim().toLowerCase() ?? "";
   return /^[a-z][a-z0-9+.-]{0,31}$/.test(bersih) ? bersih : "myapp";
 }
 
 /**
- * Merender halaman konfirmasi HTML ringan untuk `callbacks.finish` Midtrans Snap.
- * Tidak mengubah database (status final hanya diperbarui lewat webhook bertanda tangan).
+ * Merender halaman konfirmasi HTML mandiri (tanpa JS/CSS eksternal) untuk `callbacks.finish` Midtrans Snap
+ * yang disajikan oleh `backend/api/pembayaran/selesai.ts`.
+ * Tidak mengubah database (status final hanya diperbarui lewat webhook bertanda tangan di `backend/api/midtrans/webhook.ts`).
  */
 export function renderHalamanSelesaiPembayaran(
   opsi: OpsiHalamanSelesaiPembayaran = {},
 ): string {
+  // Langkah 1: Sanitasi parameter query (`orderId`, `scheme`) dan petakan `transactionStatus` + `fraudStatus` lewat `petakanStatusMidtrans`.
   const orderId = sanitasiOrderId(opsi.orderId);
   const scheme = sanitasiSchemeAplikasi(opsi.appScheme);
   const punyaStatus =
@@ -352,6 +403,7 @@ export function renderHalamanSelesaiPembayaran(
     ? petakanStatusMidtrans(opsi.transactionStatus, opsi.fraudStatus)
     : null;
 
+  // Langkah 2: Siapkan teks default (jika query status tidak dikirim Midtrans), lalu sesuaikan judul, deskripsi, dan tema warna lencana/ikon per status.
   let judul = "Kembali ke Aplikasi HadirLab";
   let deskripsi =
     "Proses pada halaman pembayaran telah selesai. Kembali ke aplikasi HadirLab untuk memeriksa status terbaru tagihan dan riwayat pembayaranmu.";
@@ -386,12 +438,14 @@ export function renderHalamanSelesaiPembayaran(
     ikon = "!";
   }
 
-  // Susun deep-link aplikasi yang mengarahkan praktikan langsung ke layar riwayat pembayaran (`/praktikan/pembayaran`).
+  // Langkah 3: Susun deep-link aplikasi `<scheme>://praktikan/pembayaran` yang membuka layar riwayat pembayaran (`src/app/praktikan/pembayaran.tsx`),
+  // serta potongan HTML ID transaksi (jika valid) yang telah di-escape lewat `escapeHtml`.
   const deepLink = `${scheme}://praktikan/pembayaran`;
   const blokOrder = orderId
     ? `<div class="meta"><span>ID Transaksi</span><strong>${escapeHtml(orderId)}</strong></div>`
     : "";
 
+  // Langkah 4: Kembalikan string dokumen HTML responsif lengkap dengan tombol tautan balik ke HadirLab.
   return `<!DOCTYPE html>
 <html lang="id">
 <head>

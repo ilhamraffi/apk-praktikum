@@ -1,7 +1,19 @@
-// src/components/praktikan/KartuTagihan.tsx
-// Kumpulan komponen UI untuk lencana status pembayaran, kartu tagihan denda (SRS-22), dan kartu riwayat pembayaran (SRS-23) praktikan.
-// Dipakai pada layar daftar denda & riwayat pembayaran praktikan; tombol rincian/lihat tagihan menavigasi ke `/praktikan/denda/[fineId]`,
-// sedangkan tombol bayar memanggil callback `onBayar` dari layar pemanggil untuk memulai alur pembayaran Midtrans.
+/**
+ * src/components/praktikan/KartuTagihan.tsx
+ *
+ * Peran utama:
+ * - Menyediakan 3 komponen presentasional utama fitur denda & pembayaran praktikan:
+ *   1. `LencanaStatusPembayaran` (badge warna status `pending`/`success`/`failed`).
+ *   2. `KartuTagihanDenda` (kartu ringkasan satu tagihan denda SRS-22 dengan tombol Rincian & Bayar).
+ *   3. `KartuRiwayatPembayaran` (kartu satu transaksi pembayaran Midtrans SRS-23 dengan tautan tagihan).
+ *
+ * Alur terhubung:
+ * - Dipakai oleh `src/app/praktikan/denda/index.tsx`, `src/app/praktikan/denda/[fineId].tsx`,
+ *   dan `src/app/praktikan/pembayaran.tsx`.
+ * - Tombol "Rincian" / "Lihat tagihan" menavigasi lewat `router.push` ke `/praktikan/denda/[fineId]`.
+ * - Tombol "Bayar / Lanjutkan bayar / Bayar ulang" memanggil callback `onBayar(tagihan)` ke layar pemanggil
+ *   (`handleBayar` di `src/app/praktikan/denda/index.tsx`).
+ */
 import { router, type Href } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { formatRupiah } from "../../lib/denda";
@@ -17,7 +29,7 @@ import {
   type NadaStatusPembayaran,
 } from "../../utils/pembayaranPraktikan";
 
-// Helper pemetaan warna latar dan teks lencana berdasarkan nada status pembayaran.
+// Helper pemetaan nada status (`sukses` / `error` / `peringatan`) ke pasangan warna latar & teks dari `src/theme`
 function gayaBadge(nada: NadaStatusPembayaran) {
   if (nada === "sukses") {
     return { latar: warna.suksesLatar, teks: warna.suksesTeks };
@@ -28,7 +40,10 @@ function gayaBadge(nada: NadaStatusPembayaran) {
   return { latar: warna.peringatanLatar, teks: warna.peringatanTeks };
 }
 
-// Komponen lencana ringkas untuk menampilkan status tagihan denda atau transaksi pembayaran.
+/**
+ * Komponen lencana pil ringkas untuk menampilkan status tagihan (`fines`) atau transaksi (`payments`).
+ * Menggunakan `infoStatusTransaksi` bila `jenis === "transaksi"`, atau `infoStatusTagihan` bila `jenis === "tagihan"`.
+ */
 export function LencanaStatusPembayaran({
   status,
   jenis = "tagihan",
@@ -36,6 +51,7 @@ export function LencanaStatusPembayaran({
   status: StatusPembayaran;
   jenis?: "tagihan" | "transaksi";
 }) {
+  // Pilih pemetaan label & nada sesuai konteks (tagihan denda vs riwayat transaksi Midtrans)
   const info =
     jenis === "transaksi" ? infoStatusTransaksi(status) : infoStatusTagihan(status);
   const gaya = gayaBadge(info.nada);
@@ -47,6 +63,7 @@ export function LencanaStatusPembayaran({
   );
 }
 
+// Props komponen `KartuTagihanDenda`
 interface KartuTagihanDendaProps {
   tagihan: TagihanDenda;
   onBayar?: (tagihan: TagihanDenda) => void;
@@ -54,15 +71,22 @@ interface KartuTagihanDendaProps {
   nonaktif?: boolean;
 }
 
-// Kartu ringkasan satu tagihan denda dengan nominal, detail keterlambatan, tautan rincian, dan tombol aksi bayar.
+/**
+ * Kartu ringkasan satu tagihan denda keterlambatan (SRS-22):
+ * Menampilkan nama praktikum, modul, lencana status, nominal Rupiah, menit keterlambatan, tanggal tagihan,
+ * tombol navigasi "Rincian" (`/praktikan/denda/[fineId]`), serta tombol bayar kondisional (`info.bisaBayar`).
+ */
 export function KartuTagihanDenda({
   tagihan,
   onBayar,
   sedangMemproses = false,
   nonaktif = false,
 }: KartuTagihanDendaProps) {
+  // Ambil label ramah pengguna & flag `bisaBayar` (`false` jika tagihan sudah `success`/lunas)
   const info = infoStatusTagihan(tagihan.status);
+  // Pastikan dokumen memiliki ID valid sebelum menampilkan tombol navigasi ke layar rincian
   const punyaId = Boolean(tagihan.id);
+  // Label dinamis tombol bayar: "Bayar ulang" jika gagal, "Lanjutkan bayar" jika sudah ada order pending, atau "Bayar"
   const labelTombolBayar =
     tagihan.status === "failed"
       ? "Bayar ulang"
@@ -72,6 +96,7 @@ export function KartuTagihanDenda({
 
   return (
     <View style={styles.card}>
+      {/* Baris atas: judul sesi praktikum + modul opsional di kiri, lencana status di kanan */}
       <View style={styles.topRow}>
         <View style={styles.titleWrap}>
           <Text style={styles.title}>{tagihan.namaPraktikum || "Praktikum"}</Text>
@@ -80,11 +105,13 @@ export function KartuTagihanDenda({
         <LencanaStatusPembayaran status={tagihan.status} jenis="tagihan" />
       </View>
 
+      {/* Kotak highlight nominal denda dalam format Rupiah */}
       <View style={styles.nominalBox}>
         <Text style={styles.nominalLabel}>Nominal denda</Text>
         <Text style={styles.nominalValue}>{formatRupiah(tagihan.nominal)}</Text>
       </View>
 
+      {/* Daftar metadata ringkas keterlambatan, tanggal tagihan, dan teks status */}
       <View style={styles.metaList}>
         <View style={styles.metaRow}>
           <Text style={styles.metaLabel}>Keterlambatan</Text>
@@ -103,7 +130,7 @@ export function KartuTagihanDenda({
       </View>
 
       <View style={styles.actions}>
-        {/* Tombol Rincian: menavigasi ke layar detail tagihan `/praktikan/denda/${tagihan.id}` */}
+        {/* Tombol Rincian (tampil bila `tagihan.id` valid): menavigasi via `router.push` ke `/praktikan/denda/${tagihan.id}` */}
         {punyaId ? (
           <TouchableOpacity
             accessibilityRole="link"
@@ -115,7 +142,8 @@ export function KartuTagihanDenda({
           </TouchableOpacity>
         ) : null}
 
-        {/* Tombol aksi pembayaran: memicu callback `onBayar(tagihan)` untuk membuat/melanjutkan transaksi */}
+        {/* Tombol aksi pembayaran (otomatis tersembunyi jika `tagihan.status === "success"` karena `info.bisaBayar === false`):
+            klik memanggil callback `onBayar(tagihan)` pada layar daftar denda untuk membuka Midtrans Snap */}
         {info.bisaBayar && onBayar ? (
           <TouchableOpacity
             accessibilityRole="button"
@@ -143,25 +171,33 @@ export function KartuTagihanDenda({
   );
 }
 
+// Props komponen `KartuRiwayatPembayaran`
 interface KartuRiwayatPembayaranProps {
   transaksi: TransaksiPembayaran;
   tanggalTagihan?: TagihanDenda["dibuatPada"];
   tampilTautanTagihan?: boolean;
 }
 
-// Kartu satu riwayat transaksi pembayaran praktikan dengan informasi order ID, waktu, metode, status, dan tautan tagihan terkait.
+/**
+ * Kartu satu transaksi riwayat pembayaran praktikan (SRS-23):
+ * Menampilkan nama praktikum & modul, Order ID ringkas, lencana status transaksi, nominal pembayaran,
+ * tanggal tagihan, waktu transaksi, metode pembayaran Midtrans, serta tombol opsional "Lihat tagihan".
+ */
 export function KartuRiwayatPembayaran({
   transaksi,
   tanggalTagihan,
   tampilTautanTagihan = true,
 }: KartuRiwayatPembayaranProps) {
+  // Memetakan status transaksi Midtrans (`pending` / `success` / `failed`) ke label & nada lencana
   const info = infoStatusTransaksi(transaksi.status);
+  // Menggabungkan nama praktikum dan modul menjadi 1 judul ringkas bila modul tersedia
   const labelSesi = transaksi.modul
     ? `${transaksi.namaPraktikum || "Praktikum"} · ${transaksi.modul}`
     : transaksi.namaPraktikum || "Praktikum";
 
   return (
     <View style={styles.card}>
+      {/* Baris atas: nama sesi + Order ID ringkas di kiri, lencana status transaksi di kanan */}
       <View style={styles.topRow}>
         <View style={styles.titleWrap}>
           <Text style={styles.title}>{labelSesi}</Text>
@@ -172,11 +208,13 @@ export function KartuRiwayatPembayaran({
         <LencanaStatusPembayaran status={transaksi.status} jenis="transaksi" />
       </View>
 
+      {/* Kotak nominal pembayaran transaksi dalam format Rupiah */}
       <View style={styles.nominalBox}>
         <Text style={styles.nominalLabel}>Nominal pembayaran</Text>
         <Text style={styles.nominalValue}>{formatRupiah(transaksi.nominal)}</Text>
       </View>
 
+      {/* Metadata transaksi: tanggal tagihan asal, waktu konfirmasi/pembaruan, metode Midtrans, dan status */}
       <View style={styles.metaList}>
         <View style={styles.metaRow}>
           <Text style={styles.metaLabel}>Tanggal tagihan</Text>
@@ -205,7 +243,8 @@ export function KartuRiwayatPembayaran({
         </View>
       </View>
 
-      {/* Tautan Lihat tagihan: menavigasi ke layar detail tagihan `/praktikan/denda/${transaksi.fineId}` */}
+      {/* Tombol Lihat tagihan (tampil pada layar `/praktikan/pembayaran`, disembunyikan di layar detail tagihan sendiri):
+          klik memanggil `router.push('/praktikan/denda/${transaksi.fineId}')` */}
       {tampilTautanTagihan && transaksi.fineId ? (
         <View style={styles.actions}>
           <TouchableOpacity

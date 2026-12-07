@@ -1,23 +1,41 @@
-// src/utils/pembayaranPraktikan.ts
-// Peran: Utilitas murni fitur denda & pembayaran praktikan (SRS-22 & SRS-23): parsing/format waktu,
-// pemetaan status & metode Midtrans, filter/pengurutan tagihan & riwayat, serta validasi URL Snap.
-// Alur terhubung: Dipakai oleh layar `src/app/praktikan/denda.tsx`, `src/app/praktikan/denda/[fineId].tsx`,
-// dan `src/app/praktikan/pembayaran.tsx` untuk menampilkan data koleksi Firestore `fines` & `payments`.
+/**
+ * src/utils/pembayaranPraktikan.ts
+ *
+ * Peran utama:
+ * - Kumpulan fungsi utilitas murni (pure functions, tanpa side-effect & mudah diuji unit test) untuk
+ *   fitur denda keterlambatan dan riwayat pembayaran praktikan (SRS-22 & SRS-23).
+ * - Mencakup: parsing & format waktu lokal Indonesia (termasuk Firestore Timestamp & format Midtrans),
+ *   pemetaan status tagihan/transaksi & kode metode pembayaran Midtrans, pengurutan & penyaringan daftar,
+ *   agregasi statistik ringkasan, pemendekan Order ID, serta validasi keamanan URL redirect HTTPS.
+ *
+ * Alur terhubung:
+ * - Dipakai oleh `src/app/praktikan/denda/index.tsx`, `src/app/praktikan/denda/[fineId].tsx`,
+ *   `src/app/praktikan/pembayaran.tsx`, `src/hooks/useTagihanPraktikan.ts`, dan
+ *   `src/components/praktikan/KartuTagihan.tsx`.
+ */
 import type { StatusPembayaran, TagihanDenda, TransaksiPembayaran } from "../types";
 
+// Singkatan nama bulan bahasa Indonesia (indeks 0..11) untuk tampilan tanggal yang ringkas
 const BULAN = [
   "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
   "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
 ] as const;
 
+// Helper menambah nol di depan angka 1 digit (mis. 7 -> "07") untuk jam & menit
 const dua = (n: number) => String(n).padStart(2, "0");
 
-/** Mengonversi Timestamp Firestore, Date, atau string tanggal (termasuk format Midtrans "YYYY-MM-DD HH:mm:ss") ke Date. */
+/**
+ * Mengonversi beragam format waktu (Firestore `Timestamp`, objek `Date`, epoch milidetik, atau string
+ * termasuk format webhook Midtrans `"YYYY-MM-DD HH:mm:ss"`) menjadi objek `Date` valid atau `null`.
+ */
 export function parseWaktuPembayaran(nilai: unknown): Date | null {
+  // Guard nilai kosong (`null` / `undefined`)
   if (nilai == null) return null;
+  // Cabang 1: sudah berupa objek `Date` JavaScript
   if (nilai instanceof Date) {
     return Number.isNaN(nilai.getTime()) ? null : nilai;
   }
+  // Cabang 2: Firestore `Timestamp` yang menyediakan method `.toDate()`
   if (typeof nilai === "object" && typeof (nilai as { toDate?: unknown }).toDate === "function") {
     try {
       const d = (nilai as { toDate: () => Date }).toDate();
@@ -26,10 +44,12 @@ export function parseWaktuPembayaran(nilai: unknown): Date | null {
       return null;
     }
   }
+  // Cabang 3: angka timestamp epoch milidetik
   if (typeof nilai === "number" && Number.isFinite(nilai)) {
     const d = new Date(nilai);
     return Number.isNaN(d.getTime()) ? null : d;
   }
+  // Cabang 4: string tanggal (menangani format Midtrans `"YYYY-MM-DD HH:mm:ss"` secara manual agar konsisten di Hermes/mobile)
   if (typeof nilai === "string") {
     const bersih = nilai.trim();
     if (!bersih) return null;
@@ -45,28 +65,31 @@ export function parseWaktuPembayaran(nilai: unknown): Date | null {
       );
       return Number.isNaN(d.getTime()) ? null : d;
     }
+    // Fallback parsing ISO string standar lainnya
     const d = new Date(bersih);
     return Number.isNaN(d.getTime()) ? null : d;
   }
   return null;
 }
 
-/** Contoh: "27 Nov 2026, 14:30". Mengembalikan fallback jika tidak valid. */
+/** Memformat tanggal dan jam pembayaran (contoh: `"27 Nov 2026, 14:30"`). Mengembalikan `fallback` jika tidak valid. */
 export function formatWaktuPembayaran(nilai: unknown, fallback = "-"): string {
   const d = parseWaktuPembayaran(nilai);
   if (!d) return fallback;
   return `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}, ${dua(d.getHours())}:${dua(d.getMinutes())}`;
 }
 
-/** Contoh: "27 Nov 2026". */
+/** Memformat tanggal tagihan tanpa jam (contoh: `"27 Nov 2026"`). */
 export function formatTanggalTagihan(nilai: unknown, fallback = "-"): string {
   const d = parseWaktuPembayaran(nilai);
   if (!d) return fallback;
   return `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+// Nada warna semantik untuk komponen `LencanaStatusPembayaran`
 export type NadaStatusPembayaran = "sukses" | "peringatan" | "error";
 
+// Struktur metadata tampilan status untuk kartu tagihan & riwayat transaksi
 export interface InfoStatusPembayaran {
   label: string;
   labelSingkat: string;
@@ -74,7 +97,12 @@ export interface InfoStatusPembayaran {
   bisaBayar: boolean;
 }
 
-/** Memetakan status tagihan denda (`fines/{fineId}`) ke label UI, warna nada, dan izin tombol bayar. */
+/**
+ * Memetakan status tagihan denda (`fines/{fineId}`) ke label UI, warna nada, dan flag `bisaBayar`:
+ * - `"success"` -> Lunas (`bisaBayar: false`, tombol bayar disembunyikan).
+ * - `"failed"` -> Gagal / Kedaluwarsa (`bisaBayar: true`, boleh bayar ulang).
+ * - `"pending"` -> Menunggu pembayaran (`bisaBayar: true`, boleh bayar / lanjutkan).
+ */
 export function infoStatusTagihan(status: StatusPembayaran): InfoStatusPembayaran {
   if (status === "success") {
     return {
@@ -100,7 +128,9 @@ export function infoStatusTagihan(status: StatusPembayaran): InfoStatusPembayara
   };
 }
 
-/** Memetakan status transaksi Midtrans (`payments/{orderId}`) ke label UI dan nada lencana. */
+/**
+ * Memetakan status transaksi Midtrans (`payments/{orderId}`) ke label & nada lencana di layar riwayat pembayaran.
+ */
 export function infoStatusTransaksi(status: StatusPembayaran): InfoStatusPembayaran {
   if (status === "success") {
     return {
@@ -126,6 +156,7 @@ export function infoStatusTransaksi(status: StatusPembayaran): InfoStatusPembaya
   };
 }
 
+// Kamus penerjemah kode `payment_type` mentah dari webhook Midtrans ke nama metode yang mudah dibaca praktikan
 const LABEL_METODE: Record<string, string> = {
   gopay: "GoPay",
   qris: "QRIS",
@@ -141,7 +172,10 @@ const LABEL_METODE: Record<string, string> = {
   kredivo: "Kredivo",
 };
 
-/** Mengubah kode `payment_type` dari Midtrans (mis. `bank_transfer`, `qris`) menjadi label ramah pengguna. */
+/**
+ * Mengubah kode `payment_type` Midtrans (mis. `bank_transfer`, `qris`) menjadi label ramah pengguna.
+ * Jika ada kode baru di luar kamus `LABEL_METODE`, otomatis diubah menjadi Title Case (mis. `dana_ewallet` -> `Dana Ewallet`).
+ */
 export function formatMetodePembayaran(metode: string | null | undefined): string {
   if (!metode || !metode.trim()) return "Belum dipilih";
   const kunci = metode.trim().toLowerCase();
@@ -154,7 +188,7 @@ export function formatMetodePembayaran(metode: string | null | undefined): strin
     .join(" ");
 }
 
-// Mengambil timestamp milidetik acuan pengurutan dokumen `TagihanDenda`.
+// Mengambil nilai milidetik acuan pengurutan dokumen `TagihanDenda` (prioritas `dibuatPada` -> `diperbaruiPada` -> 0)
 function waktuUrutTagihan(item: TagihanDenda): number {
   return (
     parseWaktuPembayaran(item.dibuatPada)?.getTime() ??
@@ -163,7 +197,7 @@ function waktuUrutTagihan(item: TagihanDenda): number {
   );
 }
 
-// Mengambil timestamp milidetik acuan pengurutan dokumen `TransaksiPembayaran`.
+// Mengambil nilai milidetik acuan pengurutan dokumen `TransaksiPembayaran` (prioritas `waktuTransaksi` -> `diperbaruiPada` -> `dibuatPada` -> 0)
 function waktuUrutTransaksi(item: TransaksiPembayaran): number {
   return (
     parseWaktuPembayaran(item.waktuTransaksi)?.getTime() ??
@@ -173,7 +207,12 @@ function waktuUrutTransaksi(item: TransaksiPembayaran): number {
   );
 }
 
-/** Urutkan tagihan: belum lunas (`pending`/`failed`) di atas, `success` di bawah; terbaru lebih dulu. */
+/**
+ * Mengurutkan daftar tagihan denda secara imutabel (tanpa memutasi array input):
+ * 1. Prioritas atas: tagihan belum lunas (`pending`/`failed`, rank 0) di atas yang sudah lunas (`success`, rank 1).
+ * 2. Di dalam kelompok status yang sama: tagihan terbaru muncul lebih dulu.
+ * 3. Tie-breaker deterministik memakai `id` dokumen agar urutan tidak melompat-lompat.
+ */
 export function urutkanTagihan(daftar: readonly TagihanDenda[]): TagihanDenda[] {
   const rank = (status: StatusPembayaran) => (status === "success" ? 1 : 0);
   return daftar.slice().sort((a, b) => {
@@ -186,7 +225,10 @@ export function urutkanTagihan(daftar: readonly TagihanDenda[]): TagihanDenda[] 
   });
 }
 
-/** Urutkan riwayat pembayaran: transaksi terbaru di paling atas. */
+/**
+ * Mengurutkan riwayat transaksi pembayaran secara imutabel: transaksi terbaru paling atas,
+ * dengan tie-breaker `orderId` descending bila timestamp identik.
+ */
 export function urutkanPembayaran(daftar: readonly TransaksiPembayaran[]): TransaksiPembayaran[] {
   return daftar.slice().sort((a, b) => {
     const selisih = waktuUrutTransaksi(b) - waktuUrutTransaksi(a);
@@ -195,10 +237,11 @@ export function urutkanPembayaran(daftar: readonly TransaksiPembayaran[]): Trans
   });
 }
 
+// Tipe opsi pil filter untuk layar daftar denda (`/praktikan/denda`) dan riwayat pembayaran (`/praktikan/pembayaran`)
 export type FilterTagihan = "semua" | "belum_lunas" | "lunas";
 export type FilterPembayaran = "semua" | StatusPembayaran;
 
-/** Menyaring daftar tagihan denda berdasarkan tab filter UI (`semua`, `belum_lunas`, `lunas`). */
+/** Menyaring daftar tagihan denda secara imutabel berdasarkan tab filter aktif (`semua`, `belum_lunas`, `lunas`). */
 export function filterTagihan(
   daftar: readonly TagihanDenda[],
   filter: FilterTagihan,
@@ -212,7 +255,7 @@ export function filterTagihan(
   return [...daftar];
 }
 
-/** Menyaring daftar riwayat transaksi berdasarkan status pembayaran yang dipilih di UI. */
+/** Menyaring daftar riwayat transaksi secara imutabel berdasarkan pil filter status pembayaran. */
 export function filterPembayaran(
   daftar: readonly TransaksiPembayaran[],
   filter: FilterPembayaran,
@@ -221,6 +264,7 @@ export function filterPembayaran(
   return daftar.filter((item) => item.status === filter);
 }
 
+// Struktur hasil agregasi kartu statistik pada layar `/praktikan/denda`
 export interface RingkasanTagihan {
   totalTagihan: number;
   jumlahBelumLunas: number;
@@ -229,7 +273,10 @@ export interface RingkasanTagihan {
   totalNominalLunas: number;
 }
 
-/** Menghitung total jumlah dan total nominal tagihan lunas vs belum lunas untuk kartu ringkasan. */
+/**
+ * Menghitung jumlah dan total nominal tagihan lunas vs belum lunas untuk kartu ringkasan.
+ * Memvalidasi `Number.isFinite` dan `> 0` agar data nominal abnormal tidak menghasilkan `NaN`.
+ */
 export function ringkasTagihan(daftar: readonly TagihanDenda[]): RingkasanTagihan {
   let jumlahBelumLunas = 0;
   let jumlahLunas = 0;
@@ -258,6 +305,7 @@ export function ringkasTagihan(daftar: readonly TagihanDenda[]): RingkasanTagiha
   };
 }
 
+// Struktur hasil agregasi kartu statistik pada layar `/praktikan/pembayaran`
 export interface RingkasanPembayaran {
   totalTransaksi: number;
   jumlahBerhasil: number;
@@ -266,7 +314,10 @@ export interface RingkasanPembayaran {
   totalDibayar: number;
 }
 
-/** Menghitung statistik jumlah transaksi per status dan total nominal yang sudah berhasil dibayar. */
+/**
+ * Menghitung statistik jumlah transaksi per status (`success`, `pending`, `failed`) dan total nominal
+ * yang benar-benar sudah berhasil dibayar (`status === "success"`).
+ */
 export function ringkasPembayaran(daftar: readonly TransaksiPembayaran[]): RingkasanPembayaran {
   let jumlahBerhasil = 0;
   let jumlahMenunggu = 0;
@@ -296,7 +347,10 @@ export function ringkasPembayaran(daftar: readonly TransaksiPembayaran[]): Ringk
   };
 }
 
-/** Memendekkan tampilan order ID Midtrans agar rapi 1 baris (nilai asli di Firestore tetap utuh). */
+/**
+ * Memendekkan tampilan Order ID Midtrans (> 16 karakter menjadi `7 awal…6 akhir`) agar muat 1 baris di kartu UI,
+ * tanpa mengubah nilai `orderId` asli yang tersimpan di Firestore.
+ */
 export function formatOrderIdRingkas(orderId: string | null | undefined): string {
   if (typeof orderId !== "string") return "-";
   const bersih = orderId.trim();
@@ -305,7 +359,11 @@ export function formatOrderIdRingkas(orderId: string | null | undefined): string
   return `${bersih.slice(0, 7)}…${bersih.slice(-6)}`;
 }
 
-/** Memastikan URL redirect Midtrans aman untuk dibuka di WebBrowser (hanya https). */
+/**
+ * Guard keamanan tautan pembayaran Midtrans sebelum dibuka di `expo-web-browser`:
+ * Hanya mengizinkan URL valid dengan protokol `https:` untuk mencegah serangan skema berbahaya
+ * (mis. `javascript:`, `http:`, atau deep-link tidak sah).
+ */
 export function urlPembayaranAman(url: string | null | undefined): string | null {
   if (typeof url !== "string") return null;
   const bersih = url.trim();
