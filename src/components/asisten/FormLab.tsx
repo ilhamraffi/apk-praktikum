@@ -56,6 +56,7 @@ function teksAngka(nilai: number | null | undefined): string {
 
 // Komponen modal bottom-sheet untuk membuat atau mengedit data laboratorium.
 export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
+  // Isi awal form: kosong kalau tambah lab baru, atau terisi data lama kalau sedang ubah lab
   const [nama, setNama] = useState(awal?.nama ?? "");
   const [gedung, setGedung] = useState(awal?.gedung ?? "");
   const [latitude, setLatitude] = useState(teksAngka(awal?.latitude));
@@ -77,16 +78,19 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
     setError("");
     setStatusLokasi("memuat");
     try {
+      // 1. Cek GPS HP nyala atau mati
       const layananAktif = await Location.hasServicesEnabledAsync();
       if (!layananAktif) {
         setStatusLokasi("layanan_mati");
         return;
       }
+      // 2. Minta izin lokasi ke pengguna; kalau ditolak, tampilkan tombol buka Pengaturan HP
       const izin = await Location.requestForegroundPermissionsAsync();
       if (izin.status !== Location.PermissionStatus.GRANTED) {
         setStatusLokasi("izin_ditolak");
         return;
       }
+      // 3. Ambil koordinat GPS HP sekarang untuk isi Latitude & Longitude otomatis
       const posisi = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
@@ -94,6 +98,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
       setLongitude(teksAngka(posisi.coords.longitude));
       setStatusLokasi("idle");
     } catch {
+      // 4. Kalau gagal ambil lokasi, beri pesan supaya bisa coba lagi atau ketik manual
       setStatusLokasi("tidak_tersedia");
     }
   };
@@ -103,6 +108,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
   const submit = async () => {
     setError("");
 
+    // Cek 1: Nama lab dan gedung wajib diisi serta tidak terlalu panjang
     const namaBersih = nama.trim();
     if (!namaBersih) {
       setError("Nama laboratorium wajib diisi.");
@@ -122,6 +128,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
       return;
     }
 
+    // Cek 2: Koordinat dan radius harus angka valid (Lat -90..90, Lng -180..180, Radius 1..250 meter)
     const lat = parseAngka(latitude);
     const lng = parseAngka(longitude);
     const rad = parseAngka(radius);
@@ -146,6 +153,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
       );
       return;
     }
+    // Cek 3: Batas telat (0–180 menit) dan nominal denda (Rp0–Rp1.000.000) harus masuk akal
     const grace = parseAngka(gracePeriod);
     const denda = parseAngka(nominalDenda);
     if (grace == null || grace < 0 || grace > 180) {
@@ -157,6 +165,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
       return;
     }
 
+    // Kalau semua valid, simpan data ke Firestore lalu tutup form jika berhasil
     setMemproses(true);
     try {
       await onSimpan({
@@ -177,6 +186,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
     }
   };
 
+  // Ubah status kondisi GPS menjadi pesan yang jelas untuk pengguna
   const teksStatusLokasi =
     statusLokasi === "memuat"
       ? "Mencari lokasi perangkat..."
@@ -304,6 +314,7 @@ export function FormLab({ awal, onBatal, onSimpan }: FormLabProps) {
               </View>
             ) : null}
 
+            {/* Kolom radius jarak maksimal (1–250 m) supaya praktikan bisa presensi di dalam area lab */}
             <Text style={styles.label}>Radius presensi (meter)</Text>
             <TextInput
               style={styles.input}

@@ -48,10 +48,13 @@ function formatRadius(nilai: number | null | undefined): string {
 // Komponen utama layar kelola laboratorium (akses dibatasi untuk peran ASLAB)
 export default function KelolaLabScreen() {
   const insets = useSafeAreaInsets();
+  // Cek peran akun: mulai Sprint 4, halaman kelola lab ini hanya boleh dibuka oleh Aslab
   const { loading: loadingAuth, role } = useAuth();
   const boleh = role === "ASLAB";
+  // Ambil daftar lab langsung dari Firestore secara real-time
   const { lab, loading, error } = useDaftarLab();
 
+  // State untuk mengatur buka/tutup form tambah-ubah lab dan konfirmasi hapus
   const [formTerbuka, setFormTerbuka] = useState(false);
   const [editLab, setEditLab] = useState<Lab | null>(null);
   const [labDihapus, setLabDihapus] = useState<Lab | null>(null);
@@ -93,6 +96,7 @@ export default function KelolaLabScreen() {
       await hapusLab(labDihapus.id);
       setLabDihapus(null);
     } catch (e) {
+      // Kalau lab masih dipakai sesi praktikum, pesan penolakan dari hapusLab tampil di banner atas
       setErrorHapus(pesanError(e));
       setLabDihapus(null);
     } finally {
@@ -102,6 +106,7 @@ export default function KelolaLabScreen() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
+      {/* Tampilkan semua kartu laboratorium secara real-time */}
       <FlatList
         data={lab}
         keyExtractor={(item) => item.id ?? ""}
@@ -197,6 +202,7 @@ export default function KelolaLabScreen() {
         }
       />
 
+      {/* `key` dibuat unik per target agar isi form selalu fresh saat pindah dari mode tambah ke ubah */}
       {/* Modal formulir tambah/ubah laboratorium yang memanggil buatLab atau perbaruiLab */}
       {formTerbuka ? (
         <FormLab

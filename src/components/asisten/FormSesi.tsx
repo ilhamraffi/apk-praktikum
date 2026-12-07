@@ -67,6 +67,7 @@ export function FormSesi({
   const [jamSelesai, setJamSelesai] = useState(
     selesaiAwal ? formatJamInput(selesaiAwal) : "",
   );
+  // ID lab yang dipilih untuk sesi ini (mulai Sprint 3 tidak lagi ketik nama ruangan manual)
   const [labId, setLabId] = useState(awal?.labId ?? "");
   const [dropdownKelasTerbuka, setDropdownKelasTerbuka] = useState(false);
   const [ulang, setUlang] = useState(false);
@@ -82,6 +83,7 @@ export function FormSesi({
   };
 
   const kelasTerpilih = daftarKelas.find((k) => k.id === classId);
+  // Ambil data lengkap lab yang dipilih supaya nama dan ID lab-nya bisa disimpan ke sesi
   const labTerpilih = daftarLab.find((l) => l.id === labId);
   const namaPraktikum = kelasTerpilih?.nama ?? awal?.namaPraktikum ?? "";
   const modeTambah = !awal;
@@ -112,6 +114,7 @@ export function FormSesi({
       setError("Modul wajib diisi.");
       return;
     }
+    // Wajib pilih salah satu lab terdaftar biar fitur Peta & cek jarak GPS punya titik lab yang jelas
     if (!labTerpilih) {
       setError(
         daftarLab.length === 0
@@ -161,6 +164,7 @@ export function FormSesi({
           modul: modul.trim(),
           mulai,
           selesai,
+          // Simpan nama lab di `ruangan` (biar cepat tampil) dan `labId` (buat cek lokasi GPS & Peta)
           ruangan: labTerpilih.nama.trim(),
           labId: labTerpilih.id,
         },
@@ -317,6 +321,7 @@ export function FormSesi({
                   halaman Laboratorium.
                 </Text>
               ) : (
+                /* Tampilkan daftar lab sebagai tombol pilihan yang tinggal diketuk */
                 <View style={styles.chipRow}>
                   {daftarLab.map((l) => {
                     const aktif = labId === l.id;
