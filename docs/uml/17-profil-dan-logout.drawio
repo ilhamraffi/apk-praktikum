@@ -1,0 +1,27 @@
+<mxfile host="app.diagrams.net" modified="2026-12-07T05:10:00.000Z" agent="Copilot" version="29.2.9" type="device">
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <diagram id="profile-logout" name="17 - Profil dan logout">
+    <mxGraphModel dx="1280" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="820" math="0" shadow="0"><root>
+      <mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="2" value="Profil, pengaturan ulang notifikasi, dan logout" style="text;html=1;fontSize=20;fontStyle=1;fontColor=#17365D;" vertex="1" parent="1"><mxGeometry x="40" y="12" width="900" height="32" as="geometry" /></mxCell>
+      <mxCell id="3" value="Pengguna" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="45" y="58" width="130" height="44" as="geometry" /></mxCell><mxCell id="4" value="Layar Profil" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="330" y="58" width="150" height="44" as="geometry" /></mxCell><mxCell id="5" value="AuthContext" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="620" y="58" width="160" height="44" as="geometry" /></mxCell><mxCell id="6" value="FCM token / Firestore" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="910" y="58" width="200" height="44" as="geometry" /></mxCell>
+      <mxCell id="7" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="110" y="102" width="0" height="600" as="geometry" /></mxCell><mxCell id="8" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="405" y="102" width="0" height="600" as="geometry" /></mxCell><mxCell id="9" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="700" y="102" width="0" height="600" as="geometry" /></mxCell><mxCell id="10" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="1010" y="102" width="0" height="600" as="geometry" /></mxCell>
+      <mxCell id="11" value="1. Lihat profil, role, status notifikasi" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="110" y="145" as="sourcePoint" /><mxPoint x="405" y="145" as="targetPoint" /></mxGeometry></mxCell><mxCell id="12" value="2. Aktifkan ulang: minta izin/token; logout: hapus token best-effort" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="405" y="195" as="sourcePoint" /><mxPoint x="700" y="195" as="targetPoint" /></mxGeometry></mxCell><mxCell id="13" value="3. Simpan/hapus users/{uid}/fcmTokens/{token}" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="700" y="245" as="sourcePoint" /><mxPoint x="1010" y="245" as="targetPoint" /></mxGeometry></mxCell><mxCell id="14" value="4. signOut Firebase Auth; reset user/role; kembali ke login" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="700" y="295" as="sourcePoint" /><mxPoint x="405" y="295" as="targetPoint" /></mxGeometry></mxCell>
+    </root></mxGraphModel>
+  </diagram>
+  
+</mxfile>

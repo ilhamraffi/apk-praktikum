@@ -1,0 +1,28 @@
+<mxfile host="app.diagrams.net" modified="2026-12-07T05:10:00.000Z" agent="Copilot" version="29.2.9" type="device">
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <diagram id="class-transfer" name="12 - Pindah anggota antar kelas">
+    <mxGraphModel dx="1480" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1480" pageHeight="920" math="0" shadow="0"><root>
+      <mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="2" value="Aslab memindahkan Praktikan / Asprak / Aslab antar kelas" style="text;html=1;fontSize=20;fontStyle=1;fontColor=#17365D;" vertex="1" parent="1"><mxGeometry x="40" y="12" width="1100" height="32" as="geometry" /></mxCell>
+      <mxCell id="3" value="Aslab" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="45" y="58" width="130" height="44" as="geometry" /></mxCell><mxCell id="4" value="Pindah UI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="340" y="58" width="150" height="44" as="geometry" /></mxCell><mxCell id="5" value="Firestore SDK" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="650" y="58" width="160" height="44" as="geometry" /></mxCell><mxCell id="6" value="writeBatch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="950" y="58" width="150" height="44" as="geometry" /></mxCell><mxCell id="7" value="Security Rules" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1230" y="58" width="170" height="44" as="geometry" /></mxCell>
+      <mxCell id="8" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="110" y="102" width="0" height="700" as="geometry" /></mxCell><mxCell id="9" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="415" y="102" width="0" height="700" as="geometry" /></mxCell><mxCell id="10" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="730" y="102" width="0" height="700" as="geometry" /></mxCell><mxCell id="11" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="1025" y="102" width="0" height="700" as="geometry" /></mxCell><mxCell id="12" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="1315" y="102" width="0" height="700" as="geometry" /></mxCell>
+      <mxCell id="13" value="1. Pilih role, NIM, kelas asal, kelas tujuan" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="110" y="145" as="sourcePoint" /><mxPoint x="415" y="145" as="targetPoint" /></mxGeometry></mxCell><mxCell id="14" value="alt [anggota ditemukan di kelas asal dan tujuan berbeda]" style="rounded=0;dashed=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1"><mxGeometry x="520" y="180" width="540" height="32" as="geometry" /></mxCell><mxCell id="15" value="3. Batch: arrayRemove dari kelas asal + arrayUnion ke kelas tujuan" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="245" as="sourcePoint" /><mxPoint x="1025" y="245" as="targetPoint" /></mxGeometry></mxCell><mxCell id="16" value="4. Cek hak tulis kedua dokumen; commit atomik" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1025" y="295" as="sourcePoint" /><mxPoint x="1315" y="295" as="targetPoint" /></mxGeometry></mxCell><mxCell id="17" value="5. Sukses / rollback batch jika gagal" style="endArrow=open;dashed=1;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1315" y="345" as="sourcePoint" /><mxPoint x="415" y="345" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="18" value="Perpindahan yang ada di kode saat ini adalah antar kelas praktikum; jadwal sesi tidak ikut dipindahkan." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1"><mxGeometry x="45" y="415" width="1050" height="56" as="geometry" /></mxCell>
+    </root></mxGraphModel>
+  </diagram>
+  
+  
+  
+  
+  
+  
+</mxfile>

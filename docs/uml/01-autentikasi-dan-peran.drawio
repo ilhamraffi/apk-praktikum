@@ -1,0 +1,40 @@
+<mxfile host="app.diagrams.net" modified="2026-12-07T05:10:00.000Z" agent="Copilot" version="29.2.9" type="device">
+  <diagram id="auth-role" name="01 - Autentikasi dan peran">
+    <mxGraphModel dx="1480" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1480" pageHeight="920" math="0" shadow="0"><root>
+      <mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="2" value="Autentikasi, profil, pemilihan peran, dan route guard" style="text;html=1;fontSize=20;fontStyle=1;fontColor=#17365D;" vertex="1" parent="1"><mxGeometry x="40" y="12" width="1000" height="32" as="geometry" /></mxCell>
+      <mxCell id="3" value="Pengguna" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="50" y="58" width="140" height="44" as="geometry" /></mxCell>
+      <mxCell id="4" value="Login/Register UI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="325" y="58" width="170" height="44" as="geometry" /></mxCell>
+      <mxCell id="5" value="AuthContext" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="610" y="58" width="160" height="44" as="geometry" /></mxCell>
+      <mxCell id="6" value="Firebase Auth" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="900" y="58" width="160" height="44" as="geometry" /></mxCell>
+      <mxCell id="7" value="Firestore users" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1190" y="58" width="170" height="44" as="geometry" /></mxCell>
+      <mxCell id="8" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="120" y="102" width="0" height="720" as="geometry" /></mxCell><mxCell id="9" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="410" y="102" width="0" height="720" as="geometry" /></mxCell><mxCell id="10" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="690" y="102" width="0" height="720" as="geometry" /></mxCell><mxCell id="11" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="980" y="102" width="0" height="720" as="geometry" /></mxCell><mxCell id="12" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="1275" y="102" width="0" height="720" as="geometry" /></mxCell>
+      <mxCell id="13" value="1. Masuk / daftar" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="120" y="145" as="sourcePoint" /><mxPoint x="410" y="145" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="14" value="2. Validasi kolom dan panggil signIn / signUp" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="195" as="sourcePoint" /><mxPoint x="690" y="195" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="15" value="3. Autentikasi kredensial" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="690" y="245" as="sourcePoint" /><mxPoint x="980" y="245" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="16" value="4. UID / kegagalan autentikasi" style="endArrow=open;dashed=1;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="980" y="285" as="sourcePoint" /><mxPoint x="690" y="285" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="17" value="5a. Login: baca users/{uid}; 5b. Daftar: buat profil PRAKTIKAN" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="690" y="335" as="sourcePoint" /><mxPoint x="1275" y="335" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="18" value="6. Profil + role tersimpan / error" style="endArrow=open;dashed=1;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1275" y="375" as="sourcePoint" /><mxPoint x="690" y="375" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="19" value="alt [profil ditemukan] lanjut | [profil tidak ditemukan] tampilkan error; saat signUp gagal menulis profil, hapus akun Auth yang baru dibuat" style="rounded=0;dashed=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9673a6;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="50" y="405" width="1320" height="90" as="geometry" /></mxCell>
+      <mxCell id="20" value="7. Render role picker / RouteGuard arahkan ke ruang peran" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="690" y="535" as="sourcePoint" /><mxPoint x="410" y="535" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="21" value="8. Pilih role tampilan yang diizinkan profil" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="120" y="585" as="sourcePoint" /><mxPoint x="410" y="585" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="22" value="9. Daftarkan token FCM setelah profil tersedia; role ASLAB diprovisikan, bukan dari registrasi praktikan biasa" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;align=left;" vertex="1" parent="1"><mxGeometry x="50" y="650" width="1040" height="64" as="geometry" /></mxCell>
+    </root></mxGraphModel>
+  </diagram>
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+</mxfile>

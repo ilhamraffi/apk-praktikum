@@ -1,0 +1,28 @@
+<mxfile host="app.diagrams.net" modified="2026-12-07T05:10:00.000Z" agent="Copilot" version="29.2.9" type="device">
+  
+  
+  
+  
+  
+  
+  <diagram id="leave-decision" name="07 - Keputusan izin">
+    <mxGraphModel dx="1480" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1480" pageHeight="920" math="0" shadow="0"><root>
+      <mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="2" value="Asprak memeriksa dan menyetujui/menolak pengajuan izin" style="text;html=1;fontSize=20;fontStyle=1;fontColor=#17365D;" vertex="1" parent="1"><mxGeometry x="40" y="12" width="1050" height="32" as="geometry" /></mxCell>
+      <mxCell id="3" value="Asprak" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="58" width="130" height="44" as="geometry" /></mxCell><mxCell id="4" value="Detail Izin UI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="330" y="58" width="160" height="44" as="geometry" /></mxCell><mxCell id="5" value="useIzinAsisten" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="625" y="58" width="170" height="44" as="geometry" /></mxCell><mxCell id="6" value="Firestore" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="920" y="58" width="150" height="44" as="geometry" /></mxCell><mxCell id="7" value="Notification API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1210" y="58" width="170" height="44" as="geometry" /></mxCell>
+      <mxCell id="8" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="105" y="102" width="0" height="700" as="geometry" /></mxCell><mxCell id="9" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="410" y="102" width="0" height="700" as="geometry" /></mxCell><mxCell id="10" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="710" y="102" width="0" height="700" as="geometry" /></mxCell><mxCell id="11" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="995" y="102" width="0" height="700" as="geometry" /></mxCell><mxCell id="12" style="shape=line;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1"><mxGeometry x="1295" y="102" width="0" height="700" as="geometry" /></mxCell>
+      <mxCell id="13" value="1. Buka daftar/detail izin real-time" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="105" y="145" as="sourcePoint" /><mxPoint x="410" y="145" as="targetPoint" /></mxGeometry></mxCell><mxCell id="14" value="2. onSnapshot permissions (filter status)" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="195" as="sourcePoint" /><mxPoint x="995" y="195" as="targetPoint" /></mxGeometry></mxCell><mxCell id="15" value="3. Pilih approved / rejected" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="105" y="245" as="sourcePoint" /><mxPoint x="410" y="245" as="targetPoint" /></mxGeometry></mxCell><mxCell id="16" value="4. runTransaction: cek role ASISTEN, status masih pending, isi tidak berubah" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="295" as="sourcePoint" /><mxPoint x="710" y="295" as="targetPoint" /></mxGeometry></mxCell><mxCell id="17" value="5. Update status, diputuskanOleh, diputuskanPada" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="710" y="345" as="sourcePoint" /><mxPoint x="995" y="345" as="targetPoint" /></mxGeometry></mxCell><mxCell id="18" value="6. POST izin_diputuskan" style="endArrow=block;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="710" y="395" as="sourcePoint" /><mxPoint x="1295" y="395" as="targetPoint" /></mxGeometry></mxCell><mxCell id="19" value="7. Kirim FCM ke pemilik izin; UI praktikan menerima status terbaru" style="endArrow=open;dashed=1;html=1;fontSize=12;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1295" y="445" as="sourcePoint" /><mxPoint x="410" y="445" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="20" value="Persetujuan izin tidak menulis attendance. Saat presensi dicoba, backend mengenalinya sebagai excused absence dan bebas denda." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1"><mxGeometry x="45" y="510" width="1110" height="58" as="geometry" /></mxCell>
+    </root></mxGraphModel>
+  </diagram>
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+</mxfile>

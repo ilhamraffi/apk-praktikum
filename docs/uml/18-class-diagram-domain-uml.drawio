@@ -1,0 +1,43 @@
+<mxfile host="app.diagrams.net" modified="2026-12-07T05:10:00.000Z" agent="Copilot" version="29.2.9" type="device">
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <diagram id="domain-class" name="18 - Class diagram domain UML">
+    <mxGraphModel dx="1700" dy="1140" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1140" math="0" shadow="0"><root>
+      <mxCell id="0" /><mxCell id="1" parent="0" />
+      <mxCell id="2" value="HadirLab - class diagram domain (notasi UML 2.5.x; koleksi Firestore sebagai class)" style="text;html=1;fontSize=20;fontStyle=1;fontColor=#17365D;" vertex="1" parent="1"><mxGeometry x="35" y="12" width="1400" height="34" as="geometry" /></mxCell>
+      <mxCell id="3" value="&lt;&lt;enumeration&gt;&gt;&lt;br&gt;&lt;b&gt;Role&lt;/b&gt;&lt;hr/&gt;ASLAB&lt;br/&gt;ASISTEN&lt;br/&gt;PRAKTIKAN" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="45" y="80" width="220" height="130" as="geometry" /></mxCell>
+      <mxCell id="4" value="&lt;b&gt;ProfilUser&lt;/b&gt;&lt;hr/&gt;+ uid: string&lt;br/&gt;+ nama: string&lt;br/&gt;+ nim: string&lt;br/&gt;+ email: string&lt;br/&gt;+ role: Role&lt;br/&gt;+ labIds: string[*]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="45" y="270" width="250" height="190" as="geometry" /></mxCell>
+      <mxCell id="5" value="&lt;b&gt;Kelas&lt;/b&gt;&lt;hr/&gt;+ id: string&lt;br/&gt;+ nama: string&lt;br/&gt;+ kode: string&lt;br/&gt;+ pesertaUids: string[*]&lt;br/&gt;+ asistenUids: string[*]&lt;br/&gt;+ aslabUids: string[*]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="385" y="80" width="275" height="200" as="geometry" /></mxCell>
+      <mxCell id="6" value="&lt;b&gt;Sesi&lt;/b&gt;&lt;hr/&gt;+ id: string&lt;br/&gt;+ classId: string&lt;br/&gt;+ labId: string?&lt;br/&gt;+ asistenUid: string?&lt;br/&gt;+ namaPraktikum: string&lt;br/&gt;+ modul: string&lt;br/&gt;+ mulai/selesai: Timestamp&lt;br/&gt;+ status: SessionStatus&lt;br/&gt;+ kodePresensi: string?&lt;br/&gt;+ seriId/pertemuanKe" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="765" y="80" width="310" height="260" as="geometry" /></mxCell>
+      <mxCell id="7" value="&lt;b&gt;Lab&lt;/b&gt;&lt;hr/&gt;+ id: string&lt;br/&gt;+ nama/gedung: string&lt;br/&gt;+ latitude/longitude: number&lt;br/&gt;+ radiusMeter: number&lt;br/&gt;+ gracePeriodMenit: number&lt;br/&gt;+ nominalDenda: number&lt;br/&gt;+ aslabUids/asprakUids/praktikanUids: string[*]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="1190" y="80" width="360" height="240" as="geometry" /></mxCell>
+      <mxCell id="8" value="&lt;b&gt;CatatanPresensi&lt;/b&gt;&lt;hr/&gt;+ uid: string&lt;br/&gt;+ statusKehadiran: StatusKehadiran&lt;br/&gt;+ waktu: Timestamp&lt;br/&gt;+ lokasi: Koordinat?&lt;br/&gt;+ jarakMeter: number?&lt;br/&gt;+ statusKetepatan: StatusKetepatan&lt;br/&gt;+ terlambatMenit: number?&lt;br/&gt;+ fineId: string?" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="385" y="410" width="315" height="250" as="geometry" /></mxCell>
+      <mxCell id="9" value="&lt;b&gt;PengajuanIzin&lt;/b&gt;&lt;hr/&gt;+ id: string&lt;br/&gt;+ uid: string&lt;br/&gt;+ sessionId: string&lt;br/&gt;+ alasan: string&lt;br/&gt;+ kategoriAI/statusAI: string?&lt;br/&gt;+ status: StatusIzin&lt;br/&gt;+ diputuskanOleh: string?&lt;br/&gt;+ dibuatPada/diputuskanPada" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="765" y="440" width="310" height="230" as="geometry" /></mxCell>
+      <mxCell id="10" value="&lt;b&gt;TagihanDenda&lt;/b&gt;&lt;hr/&gt;+ id: string = sessionId_uid&lt;br/&gt;+ uid/sessionId/classId/labId&lt;br/&gt;+ attendancePath: string&lt;br/&gt;+ nominal: number&lt;br/&gt;+ terlambatMenit: number&lt;br/&gt;+ status: StatusPembayaran&lt;br/&gt;+ orderIdTerakhir: string?&lt;br/&gt;+ dibuatPada/dibayarPada" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="1190" y="420" width="360" height="240" as="geometry" /></mxCell>
+      <mxCell id="11" value="&lt;b&gt;TransaksiPembayaran&lt;/b&gt;&lt;hr/&gt;+ orderId: string&lt;br/&gt;+ fineId/uid/sessionId: string&lt;br/&gt;+ nominal: number&lt;br/&gt;+ status: StatusPembayaran&lt;br/&gt;+ metodePembayaran: string?&lt;br/&gt;+ redirectUrl: string?&lt;br/&gt;+ midtransStatus: string?&lt;br/&gt;+ waktuTransaksi: Timestamp?" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1"><mxGeometry x="1190" y="750" width="360" height="230" as="geometry" /></mxCell>
+      <mxCell id="12" value="1..* kelas menyimpan UID peserta/asisten/aslab (membership arrays)" style="endArrow=none;startArrow=none;html=1;strokeWidth=1.5;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="295" y="330" as="sourcePoint" /><mxPoint x="385" y="185" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="13" value="Kelas 1 -- 0..* Sesi (classId)" style="endArrow=none;startArrow=none;html=1;strokeWidth=1.5;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="660" y="180" as="sourcePoint" /><mxPoint x="765" y="180" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="14" value="Lab 0..1 -- 0..* Sesi (labId)" style="endArrow=none;startArrow=none;html=1;strokeWidth=1.5;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1075" y="195" as="sourcePoint" /><mxPoint x="1190" y="195" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="15" value="Sesi 1 -- 0..* CatatanPresensi (subcollection attendance)" style="endArrow=none;startArrow=none;html=1;strokeWidth=1.5;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="800" y="340" as="sourcePoint" /><mxPoint x="700" y="450" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="16" value="Sesi 1 -- 0..* PengajuanIzin" style="endArrow=none;startArrow=none;html=1;strokeWidth=1.5;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="920" y="340" as="sourcePoint" /><mxPoint x="920" y="440" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="17" value="CatatanPresensi 0..1 -- 0..1 TagihanDenda (fineId / attendancePath)" style="endArrow=none;startArrow=none;html=1;strokeWidth=1.5;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="700" y="535" as="sourcePoint" /><mxPoint x="1190" y="535" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="18" value="TagihanDenda 1 -- 0..* TransaksiPembayaran (fineId)" style="endArrow=none;startArrow=none;html=1;strokeWidth=1.5;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1370" y="660" as="sourcePoint" /><mxPoint x="1370" y="750" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="19" value="ProfilUser 1 -- 0..* Catatan / Izin / Denda / Pembayaran (uid); Kelas 0..* -- 0..* ProfilUser (UID arrays)" style="endArrow=none;startArrow=none;html=1;strokeWidth=1.5;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="295" y="370" as="sourcePoint" /><mxPoint x="385" y="530" as="targetPoint" /></mxGeometry></mxCell>
+      <mxCell id="20" value="UML notes: status disimpan sebagai enum/string domain; ProfilUser.role -&gt; Role. Class associations mencerminkan referensi Firestore; array UID adalah relasi logis, bukan foreign key relasional." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;align=left;" vertex="1" parent="1"><mxGeometry x="45" y="1010" width="1460" height="70" as="geometry" /></mxCell>
+    </root></mxGraphModel>
+  </diagram>
+</mxfile>
